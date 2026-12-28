@@ -52,7 +52,7 @@ test: test-js test-api
 test-js:
 	npm test
 
-# Runs in the backend image: the importer results depend on its Tesseract version.
+# Runs in the backend image: the importer results depend on its OpenCV version.
 test-api:
 	docker build -t sudoku-backend-test -f .docker/python/Dockerfile .
 	docker run --rm -v "$(CURDIR)/api:/repo/api:ro" -w /repo sudoku-backend-test \
