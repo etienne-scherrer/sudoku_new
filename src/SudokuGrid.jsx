@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import useSudoku from './hooks/useSudoku';
 import SudokuBoard from './components/SudokuBoard';
+import NumberPad from './components/NumberPad';
 import Controls from './components/Controls';
 import Modal from './components/Modal';
 import ImportModal from './components/ImportModal';
@@ -60,6 +61,9 @@ function SudokuGrid() {
     handleKeyDown(e, row, col);
   };
 
+  const handlePadInput = (value) =>
+    handleInputChange(value, selectedCell.row, selectedCell.col);
+
   const handleImport = (file) => setPendingImportFile(file);
 
   const handleImportConfirm = async () => {
@@ -103,6 +107,10 @@ function SudokuGrid() {
           onCellFocus={setSelectedCell}
         />
         <div className="game-side">
+          <NumberPad
+            onInput={handlePadInput}
+            disabled={!selectedCell || grid[selectedCell.row][selectedCell.col].readOnly}
+          />
           <Controls
             onClear={clearGrid}
             onGenerate={fetchGrid}

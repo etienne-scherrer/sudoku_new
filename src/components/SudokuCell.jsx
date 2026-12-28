@@ -11,6 +11,7 @@ function SudokuCell({ value, readOnly, isConflict, isPeer, isSameValue, isSelect
     <td className="sudoku-cell">
       <input
         type="text"
+        inputMode="none"
         className={cls.join(' ')}
         value={value}
         onChange={e => onChange(e.target.value, row, col)}

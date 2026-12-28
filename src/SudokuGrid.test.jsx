@@ -33,6 +33,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test('number pad fills, replaces and erases the selected cell', () => {
+  fireEvent.focus(cell(5, 5));
+  fireEvent.click(screen.getByRole('button', { name: '7' }));
+  expect(cell(5, 5).value).toBe('7');
+  fireEvent.click(screen.getByRole('button', { name: '8' }));
+  expect(cell(5, 5).value).toBe('8');
+  fireEvent.click(screen.getByRole('button', { name: 'Erase' }));
+  expect(cell(5, 5).value).toBe('');
+});
+
+test('number pad ignores presses without a selection or on a given', () => {
+  fireEvent.click(screen.getByRole('button', { name: '7' }));
+  fireEvent.focus(cell(1, 1));
+  fireEvent.click(screen.getByRole('button', { name: '7' }));
+  expect(cell(1, 1).value).toBe('1');
+});
+
 test('conflicts are still detected after solve and clear', async () => {
   fireEvent.click(screen.getByText('Solve'));
   await screen.findByText('Puzzle complete!');

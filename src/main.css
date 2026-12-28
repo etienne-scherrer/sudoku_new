@@ -140,6 +140,37 @@ h1 {
   background: #bfdbfe;
 }
 
+/* ── Number pad ── */
+.number-pad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.pad-key {
+  min-height: 44px;
+  padding: 0;
+  font-size: 20px;
+  font-family: inherit;
+  font-weight: 500;
+  color: #2563eb;
+  background: white;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 120ms, color 120ms;
+}
+
+.pad-key:not([aria-disabled="true"]):active {
+  background: #dbeafe;
+}
+
+.pad-key[aria-disabled="true"] {
+  color: #94a3b8;
+  cursor: default;
+}
+
 /* ── Buttons ── */
 .button-container {
   display: flex;
