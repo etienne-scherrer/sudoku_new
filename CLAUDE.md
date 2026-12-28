@@ -15,8 +15,9 @@ make bash         # shell into backend container
 make health       # curl /api/health
 
 # Tests
-npm test -- --run   # JS (vitest)
-pytest api/         # Python
+make test       # both suites
+make test-js    # JS (vitest)
+make test-api   # Python, inside the backend image (needs its Tesseract)
 ```
 
 ## Architecture

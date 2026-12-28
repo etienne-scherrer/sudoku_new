@@ -1,4 +1,4 @@
-.PHONY: help start stop restart build rebuild logs bash test health
+.PHONY: help start stop restart build rebuild logs bash test test-js test-api health
 
 PROJECT_NAME ?= sudoku
 DC := docker compose -p $(PROJECT_NAME)
@@ -47,6 +47,13 @@ health:
 
 # ── Testing ────────────────────────────────────────────────────────────────────
 
-test:
-	npm test -- --run
-	pytest api/
+test: test-js test-api
+
+test-js:
+	npm test
+
+# Runs in the backend image: the importer results depend on its Tesseract version.
+test-api:
+	docker build -t sudoku-backend-test -f .docker/python/Dockerfile .
+	docker run --rm -v "$(CURDIR)/api:/repo/api:ro" -w /repo sudoku-backend-test \
+		sh -c "pip install -q --root-user-action=ignore -r api/requirements-dev.txt && pytest -p no:cacheprovider api/"
