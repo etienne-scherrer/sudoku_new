@@ -36,9 +36,5 @@ __pycache__/
 *.pyo
 .pytest_cache/
 
-# PHP / Composer
-api/vendor/
-api/.phpunit.result.cache
-
 # Local Docker overrides
 compose.override.yml
