@@ -1,12 +1,9 @@
-.PHONY: help dev start stop restart build rebuild logs bash test composer health
+.PHONY: help start stop restart build rebuild logs bash test health
 
 PROJECT_NAME ?= sudoku
 DC := docker compose -p $(PROJECT_NAME)
 
 help:
-	@echo "Local development (no Docker):"
-	@echo "  make dev                 - Start PHP API on :8000 and Vite on :5173"
-	@echo ""
 	@echo "Docker:"
 	@echo "  make start               - Start containers"
 	@echo "  make stop                - Stop containers"
@@ -18,17 +15,7 @@ help:
 	@echo "  make health              - Health check at localhost:8080 (requires running stack)"
 	@echo ""
 	@echo "Testing:"
-	@echo "  make test                - Run JS and PHP test suites"
-	@echo ""
-	@echo "PHP:"
-	@echo "  make composer cmd=...    - Run a Composer command inside api/"
-
-# ── Local dev ──────────────────────────────────────────────────────────────────
-
-dev:
-	@trap 'kill 0' INT; \
-	php -S localhost:8080 api/public/index.php & \
-	npm run dev
+	@echo "  make test                - Run JS and Python test suites"
 
 # ── Docker ─────────────────────────────────────────────────────────────────────
 
@@ -62,9 +49,4 @@ health:
 
 test:
 	npm test -- --run
-	cd api && ./vendor/bin/phpunit
-
-# ── PHP ────────────────────────────────────────────────────────────────────────
-
-composer:
-	cd api && composer $(cmd)
+	pytest api/
