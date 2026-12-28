@@ -57,7 +57,7 @@ def solve_puzzle(body: SolveRequest):
 async def import_puzzle(image: UploadFile = File(...)):
     data = await image.read()
     try:
-        board = Importer().import_image(data)
+        grid = Importer().import_image(data)
     except SudokuImportError as e:
         return {"error": str(e)}
-    return {"grid": board.to_array()}
+    return {"grid": grid}
