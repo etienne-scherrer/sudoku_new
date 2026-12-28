@@ -26,7 +26,8 @@ def _order_points(pts: np.ndarray) -> np.ndarray:
 class Importer:
     def import_image(self, image_bytes: bytes) -> Board:
         buf = np.frombuffer(image_bytes, np.uint8)
-        gray = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+        # imdecode returns None for undecodable data but throws on an empty buffer
+        gray = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE) if buf.size else None
         if gray is None:
             raise SudokuImportError("Failed to decode image")
 

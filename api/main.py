@@ -1,6 +1,7 @@
 from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from typing import Annotated, Literal
 import os
 from .sudoku.board import Board
 from .sudoku.solver import Solver
@@ -31,13 +32,21 @@ def get_puzzle():
     return board.to_array()
 
 
+class Cell(BaseModel):
+    value: Annotated[int, Field(ge=0, le=9)] | Literal[""] | None = 0
+    readOnly: bool = False
+
+
+Row = Annotated[list[Cell], Field(min_length=9, max_length=9)]
+
+
 class SolveRequest(BaseModel):
-    grid: list[list[dict]]
+    grid: Annotated[list[Row], Field(min_length=9, max_length=9)]
 
 
 @app.post("/api/puzzle/solve", dependencies=[Depends(require_api_key)])
 def solve_puzzle(body: SolveRequest):
-    board = Board.from_array(body.grid)
+    board = Board.from_array(body.model_dump()["grid"])
     solver = Solver()
     if not solver.solve(board):
         return {"error": "This puzzle cannot be solved."}
