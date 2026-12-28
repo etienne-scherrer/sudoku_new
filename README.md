@@ -1,6 +1,6 @@
 # Sudoku
 
-A browser-based Sudoku app. Generate puzzles, solve them, or import a photo via OCR.
+A browser-based Sudoku app. Generate puzzles, solve them, or scan one from a photo, including digits you already wrote in.
 
 Live at **[sudoku.etienne-scherrer.ch](https://sudoku.etienne-scherrer.ch)**
 
@@ -8,7 +8,7 @@ Live at **[sudoku.etienne-scherrer.ch](https://sudoku.etienne-scherrer.ch)**
 
 - **Frontend:** React 19 + Vite, served by nginx
 - **Backend:** FastAPI (Python 3.12) + uvicorn, MRV backtracking solver
-- **OCR:** tesseract-ocr + pytesseract + opencv for image-to-grid import
+- **Photo import:** OpenCV and a small digit model, see [training](training/README.md)
 - **Infrastructure:** Docker Compose + Traefik (Let's Encrypt TLS)
 - **CI/CD:** GitHub Actions — tests on push, SSH deploy on pass
 
@@ -23,7 +23,8 @@ api/
 src/                          ← React app
 .docker/
 ├── nginx/                    ← multi-stage Dockerfile + nginx config
-└── python/                   ← python:3.12-slim + tesseract
+└── python/                   ← python:3.12-slim
+training/                     ← trains the digit model
 compose.yml
 .github/workflows/
 ├── tests.yml                 ← JS + Python tests
