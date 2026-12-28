@@ -36,7 +36,7 @@ export function computeConflicts(grid) {
 
 const initialGrid = () =>
   Array.from({ length: 9 }, () =>
-    Array.from({ length: 9 }, () => ({ value: '', readOnly: false }))
+    Array.from({ length: 9 }, () => ({ value: '', readOnly: false, uncertain: false }))
   );
 
 // The API sends numbers (0 = empty) while typed input is a string. Cells always
@@ -46,6 +46,7 @@ export function normalizeGrid(data) {
     row.map(cell => ({
       value: cell.value ? String(cell.value) : '',
       readOnly: Boolean(cell.readOnly),
+      uncertain: Boolean(cell.uncertain),
     }))
   );
 }
@@ -57,10 +58,13 @@ export default function useSudoku() {
   const [victoryDismissed, setVictoryDismissed] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
+  const [reviewing, setReviewing] = useState(
+    () => localStorage.getItem('sudokuReviewing') === 'true'
+  );
 
   const conflicts = computeConflicts(grid);
   const allFilled = grid.every(row => row.every(cell => cell.value !== ''));
-  const isComplete = allFilled && conflicts.size === 0 && !victoryDismissed;
+  const isComplete = allFilled && conflicts.size === 0 && !victoryDismissed && !reviewing;
   const isModalOpen = loading || !!error || isComplete;
 
   useEffect(() => {
@@ -76,6 +80,10 @@ export default function useSudoku() {
   useEffect(() => {
     localStorage.setItem('sudokuGrid', JSON.stringify(grid));
   }, [grid]);
+
+  useEffect(() => {
+    localStorage.setItem('sudokuReviewing', String(reviewing));
+  }, [reviewing]);
 
   async function fetchGrid() {
     setLoading(true);
@@ -140,6 +148,7 @@ export default function useSudoku() {
         return false;
       }
       setGrid(normalizeGrid(data.grid));
+      setReviewing(true);
       setVictoryDismissed(false);
       setImportError('');
       return true;
@@ -160,15 +169,38 @@ export default function useSudoku() {
     setVictoryDismissed(false);
   };
 
-  const handleInputChange = (value, rowIndex, colIndex) => {
-    if (grid[rowIndex][colIndex].readOnly || !/^[1-9]?$/.test(value)) return;
+  const isLocked = (rowIndex, colIndex) => grid[rowIndex][colIndex].readOnly && !reviewing;
+
+  const updateCell = (rowIndex, colIndex, change) => {
     setGrid(g =>
       g.map((row, r) =>
         row.map((cell, c) =>
-          r === rowIndex && c === colIndex ? { ...cell, value } : cell
+          r === rowIndex && c === colIndex ? { ...cell, ...change(cell) } : cell
         )
       )
     );
+  };
+
+  const handleInputChange = (value, rowIndex, colIndex) => {
+    if (isLocked(rowIndex, colIndex) || !/^[1-9]?$/.test(value)) return;
+    updateCell(rowIndex, colIndex, () => ({ value, uncertain: false }));
+  };
+
+  const togglePrinted = (rowIndex, colIndex) => {
+    updateCell(rowIndex, colIndex, cell => ({ readOnly: !cell.readOnly, uncertain: false }));
+  };
+
+  const finishReview = () => {
+    setGrid(g =>
+      g.map(row =>
+        row.map(cell => ({
+          ...cell,
+          readOnly: cell.readOnly && cell.value !== '',
+          uncertain: false,
+        }))
+      )
+    );
+    setReviewing(false);
   };
 
   const handleKeyDown = (e, rowIndex, colIndex) => {
@@ -189,7 +221,7 @@ export default function useSudoku() {
           if (newColIndex > 8) { newColIndex = 0; newRowIndex++; }
           if (newRowIndex > 8) newRowIndex = 0;
         } while (
-          grid[newRowIndex][newColIndex].readOnly &&
+          isLocked(newRowIndex, newColIndex) &&
           !(newRowIndex === startRowIndex && newColIndex === startColIndex)
         );
         break;
@@ -200,7 +232,7 @@ export default function useSudoku() {
           if (newColIndex < 0) { newColIndex = 8; newRowIndex--; }
           if (newRowIndex < 0) newRowIndex = 8;
         } while (
-          grid[newRowIndex][newColIndex].readOnly &&
+          isLocked(newRowIndex, newColIndex) &&
           !(newRowIndex === startRowIndex && newColIndex === startColIndex)
         );
         break;
@@ -211,7 +243,7 @@ export default function useSudoku() {
           if (newRowIndex < 0) { newRowIndex = 8; newColIndex--; }
           if (newColIndex < 0) newColIndex = 8;
         } while (
-          grid[newRowIndex][newColIndex].readOnly &&
+          isLocked(newRowIndex, newColIndex) &&
           !(newRowIndex === startRowIndex && newColIndex === startColIndex)
         );
         break;
@@ -222,7 +254,7 @@ export default function useSudoku() {
           if (newRowIndex > 8) { newRowIndex = 0; newColIndex++; }
           if (newColIndex > 8) newColIndex = 0;
         } while (
-          grid[newRowIndex][newColIndex].readOnly &&
+          isLocked(newRowIndex, newColIndex) &&
           !(newRowIndex === startRowIndex && newColIndex === startColIndex)
         );
         break;
@@ -256,6 +288,10 @@ export default function useSudoku() {
     solveSudoku,
     importGrid,
     clearGrid,
+    reviewing,
+    isLocked,
+    togglePrinted,
+    finishReview,
     handleInputChange,
     handleKeyDown,
     dismissModal,

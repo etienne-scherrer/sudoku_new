@@ -3,6 +3,7 @@ import useSudoku from './hooks/useSudoku';
 import SudokuBoard from './components/SudokuBoard';
 import NumberPad from './components/NumberPad';
 import Controls from './components/Controls';
+import ReviewControls from './components/ReviewControls';
 import Modal from './components/Modal';
 import ImportModal from './components/ImportModal';
 
@@ -44,6 +45,10 @@ function SudokuGrid() {
     solveSudoku,
     importGrid,
     clearGrid,
+    reviewing,
+    isLocked,
+    togglePrinted,
+    finishReview,
     handleInputChange,
     handleKeyDown,
     dismissModal,
@@ -102,6 +107,7 @@ function SudokuGrid() {
           sameValue={sameValue}
           selectedCell={selectedCell}
           isComplete={isComplete}
+          isLocked={isLocked}
           onInputChange={handleInputChange}
           onKeyDown={handleCellKeyDown}
           onCellFocus={setSelectedCell}
@@ -109,15 +115,23 @@ function SudokuGrid() {
         <div className="game-side">
           <NumberPad
             onInput={handlePadInput}
-            disabled={!selectedCell || grid[selectedCell.row][selectedCell.col].readOnly}
+            disabled={!selectedCell || isLocked(selectedCell.row, selectedCell.col)}
           />
-          <Controls
-            onClear={clearGrid}
-            onGenerate={fetchGrid}
-            onSolve={solveSudoku}
-            onImport={handleImport}
-            loading={loading}
-          />
+          {reviewing ? (
+            <ReviewControls
+              selected={selectedCell && grid[selectedCell.row][selectedCell.col]}
+              onTogglePrinted={() => togglePrinted(selectedCell.row, selectedCell.col)}
+              onDone={finishReview}
+            />
+          ) : (
+            <Controls
+              onClear={clearGrid}
+              onGenerate={fetchGrid}
+              onSolve={solveSudoku}
+              onImport={handleImport}
+              loading={loading}
+            />
+          )}
         </div>
       </div>
     </div>
