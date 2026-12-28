@@ -9,3 +9,4 @@ docs
 .node-version
 coverage
 api/tests
+training

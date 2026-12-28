@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
 
 from api.sudoku.importer import Importer, SudokuImportError
@@ -7,7 +9,7 @@ from api.sudoku.importer import Importer, SudokuImportError
 FIXTURES = Path(__file__).parent / "fixtures"
 
 # Transcribed by eye from the photos (0 = empty).
-PHOTOS = {
+PRINTED = {
     "newspaper-tilted.png": [
         "400038009",
         "001000000",
@@ -32,16 +34,95 @@ PHOTOS = {
     ],
 }
 
+HALF_FILLED = {
+    "half-filled.jpg": [
+        "927000604",
+        "083607920",
+        "056000070",
+        "000328000",
+        "200060003",
+        "300475000",
+        "019000060",
+        "632709140",
+        "700006009",
+    ],
+    "half-filled-sideways.jpg": [
+        "780906200",
+        "500470836",
+        "040500791",
+        "078000400",
+        "100745689",
+        "054000170",
+        "867153900",
+        "300864517",
+        "415297368",
+    ],
+}
 
-@pytest.mark.parametrize("photo", PHOTOS)
-def test_reads_every_digit_from_a_newspaper_photo(photo):
-    board = Importer().import_image((FIXTURES / photo).read_bytes())
+# The digits in half-filled.jpg that were written with a pen, as (row, column).
+PEN = {(0, 1), (0, 2), (0, 6), (2, 2), (5, 0), (6, 2), (7, 0), (8, 5)}
 
-    rows = ["".join(str(board.get_value(r, c)) for c in range(9)) for r in range(9)]
-    assert rows == PHOTOS[photo]
+
+def scan(photo):
+    return Importer().import_image((FIXTURES / photo).read_bytes())
+
+
+def values(grid):
+    return ["".join(str(cell["value"]) for cell in row) for row in grid]
+
+
+@pytest.mark.parametrize("photo", PRINTED)
+def test_reads_every_digit_of_a_printed_puzzle(photo):
+    assert values(scan(photo)) == PRINTED[photo]
+
+
+@pytest.mark.parametrize("photo", HALF_FILLED)
+def test_marks_every_misread_cell_of_a_half_filled_puzzle_as_uncertain(photo):
+    grid = scan(photo)
+
+    misread = [
+        grid[r][c]
+        for r in range(9) for c in range(9)
+        if grid[r][c]["value"] != int(HALF_FILLED[photo][r][c])
+    ]
+    assert len(misread) <= 2
+    assert all(cell["uncertain"] for cell in misread)
+
+
+def test_tells_pen_from_print():
+    grid = scan("half-filled.jpg")
+
+    editable = {
+        (r, c) for r in range(9) for c in range(9)
+        if grid[r][c]["value"] and not grid[r][c]["readOnly"]
+    }
+    assert len(editable ^ PEN) <= 1
+
+
+def test_leaves_empty_cells_editable():
+    grid = scan("newspaper-framed.png")
+
+    assert not any(cell["readOnly"] for row in grid for cell in row if cell["value"] == 0)
 
 
 @pytest.mark.parametrize("data", [b"", b"not an image"])
 def test_rejects_data_that_is_not_an_image(data):
     with pytest.raises(SudokuImportError):
         Importer().import_image(data)
+
+
+def photo_of_squares():
+    image = np.full((600, 600), 220, np.uint8)
+    cv2.rectangle(image, (60, 60), (540, 540), 0, 4)
+    cv2.circle(image, (300, 300), 150, 0, 12)
+    return image
+
+
+@pytest.mark.parametrize(
+    "image",
+    [np.full((600, 600), 220, np.uint8), photo_of_squares()],
+    ids=["blank page", "frame without a sudoku"],
+)
+def test_rejects_a_photo_without_a_sudoku(image):
+    with pytest.raises(SudokuImportError):
+        Importer().import_image(cv2.imencode(".png", image)[1].tobytes())
