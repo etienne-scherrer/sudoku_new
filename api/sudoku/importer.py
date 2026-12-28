@@ -116,27 +116,42 @@ class Importer:
                     continue
 
                 # Bold digits slightly before OCR: erode expands ink (0-valued) pixels
-                cell_bold = cv2.erode(cell_bin, np.ones((2, 2), np.uint8), iterations=1)
-                padded = cv2.copyMakeBorder(
-                    cell_bold, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255,
-                )
-                d = self._ocr_cell(padded)
+                cell_bold = cv2.erode(self._drop_specks(cell_bin), np.ones((2, 2), np.uint8), iterations=1)
+                d = self._ocr_cell(self._center_ink(cell_bold))
                 if d:
                     board.set_value(r, c, d)
 
         # Remove digits that conflict with an earlier-placed digit in their row/column/box.
         # OCR noise (e.g. caption text bleeding into edge cells) is typically positional;
         # real puzzle digits are placed first in row-major order and win ties.
+        consistent = Board.empty()
         for r in range(9):
             for c in range(9):
                 v = board.get_value(r, c)
-                if v == 0:
-                    continue
-                board.set_value(r, c, 0)
-                if board.is_safe(r, c, v):
-                    board.set_value(r, c, v)
+                if v and consistent.is_safe(r, c, v):
+                    consistent.set_value(r, c, v)
 
-        return board
+        return consistent
+
+    @staticmethod
+    def _drop_specks(cell: np.ndarray) -> np.ndarray:
+        """Erase ink blobs far smaller than the digit; a few stray pixels can blank out the OCR."""
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(cv2.bitwise_not(cell), connectivity=8)
+        areas = stats[:, cv2.CC_STAT_AREA].copy()
+        areas[0] = 0  # label 0 is the background
+        specks = np.flatnonzero(areas < areas.max() * 0.1)
+        cleaned = cell.copy()
+        cleaned[np.isin(labels, specks)] = 255
+        return cleaned
+
+    @staticmethod
+    def _center_ink(cell: np.ndarray, margin: int = 20) -> np.ndarray:
+        """Crop to the ink and add an even margin; Tesseract misreads off-center digits."""
+        x, y, w, h = cv2.boundingRect(cv2.bitwise_not(cell))
+        return cv2.copyMakeBorder(
+            cell[y: y + h, x: x + w], margin, margin, margin, margin,
+            cv2.BORDER_CONSTANT, value=255,
+        )
 
     @staticmethod
     def _ocr_cell(img: np.ndarray) -> int:
