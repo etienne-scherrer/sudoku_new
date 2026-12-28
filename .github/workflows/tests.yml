@@ -26,15 +26,13 @@ jobs:
       - name: Run JS tests
         run: npm test -- --run
 
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          php-version: '8.5'
-          extensions: gd
-          coverage: none
+          python-version: '3.12'
 
-      - name: Install PHP dependencies
-        run: cd api && composer install --dev --no-interaction
+      - name: Install Python dependencies
+        run: pip install -r api/requirements.txt
 
-      - name: Run PHP tests
-        run: cd api && ./vendor/bin/phpunit
+      - name: Run Python tests
+        run: pytest api/
