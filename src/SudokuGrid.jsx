@@ -90,7 +90,7 @@ function SudokuGrid() {
       <Modal isOpen={isModalOpen} onClose={dismissModal}>
         {modalContent()}
       </Modal>
-      <div onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSelectedCell(null); }}>
+      <div className="game" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSelectedCell(null); }}>
         <SudokuBoard
           grid={grid}
           conflicts={conflicts}
@@ -102,14 +102,16 @@ function SudokuGrid() {
           onKeyDown={handleCellKeyDown}
           onCellFocus={setSelectedCell}
         />
+        <div className="game-side">
+          <Controls
+            onClear={clearGrid}
+            onGenerate={fetchGrid}
+            onSolve={solveSudoku}
+            onImport={handleImport}
+            loading={loading}
+          />
+        </div>
       </div>
-      <Controls
-        onClear={clearGrid}
-        onGenerate={fetchGrid}
-        onSolve={solveSudoku}
-        onImport={handleImport}
-        loading={loading}
-      />
     </div>
   );
 }
