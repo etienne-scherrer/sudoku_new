@@ -57,8 +57,9 @@ networks:
 ## Tests
 
 ```bash
-npm test -- --run   # JS
-pytest api/         # Python
+make test       # both suites
+make test-js    # JS only
+make test-api   # Python only, inside the backend image
 ```
 
 ## Deploy
