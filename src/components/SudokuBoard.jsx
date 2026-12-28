@@ -1,7 +1,7 @@
 import React from 'react';
 import SudokuCell from './SudokuCell';
 
-function SudokuBoard({ grid, conflicts, peers, sameValue, selectedCell, isComplete, onInputChange, onKeyDown, onCellFocus }) {
+function SudokuBoard({ grid, conflicts, peers, sameValue, selectedCell, isComplete, isLocked, onInputChange, onKeyDown, onCellFocus }) {
   return (
     <div className={`sudoku-frame${isComplete ? ' complete' : ''}`}>
       <table id="sudoku-grid" className="sudoku-table">
@@ -12,7 +12,9 @@ function SudokuBoard({ grid, conflicts, peers, sameValue, selectedCell, isComple
                 <SudokuCell
                   key={colIndex}
                   value={cell.value}
-                  readOnly={cell.readOnly}
+                  isPrinted={cell.readOnly}
+                  isLocked={isLocked(rowIndex, colIndex)}
+                  isUncertain={cell.uncertain}
                   isConflict={conflicts.has(`${rowIndex}-${colIndex}`)}
                   isPeer={peers.has(`${rowIndex}-${colIndex}`)}
                   isSameValue={sameValue.has(`${rowIndex}-${colIndex}`)}

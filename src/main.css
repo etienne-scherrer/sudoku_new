@@ -120,11 +120,19 @@ h1 {
   color: white;
 }
 
-.sudoku-input[readOnly] {
+.sudoku-input.printed {
   background: #f1f5f9;
   color: #1e293b;
   font-weight: 700;
+}
+
+.sudoku-input[readOnly] {
   cursor: default;
+}
+
+.sudoku-input.uncertain {
+  outline: 2px dashed #475569;
+  outline-offset: -4px;
 }
 
 .sudoku-input.conflict {
@@ -171,6 +179,15 @@ h1 {
   cursor: default;
 }
 
+/* ── Scan review ── */
+.review-text {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #475569;
+  text-align: center;
+}
+
 /* ── Buttons ── */
 .button-container {
   display: flex;
@@ -189,7 +206,8 @@ h1 {
   line-height: 1;
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
 }
