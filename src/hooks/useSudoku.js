@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { shrinkPhoto } from '../shrinkPhoto';
 
 export function computeConflicts(grid) {
   const conflicts = new Set();
@@ -126,7 +127,7 @@ export default function useSudoku() {
     setImportError('');
     try {
       const formData = new FormData();
-      formData.append('image', file);
+      formData.append('image', await shrinkPhoto(file), file.name);
       const response = await fetch('/api/puzzle/import', {
         method: 'POST',
         headers: { 'X-API-Key': import.meta.env.VITE_API_KEY || '' },
