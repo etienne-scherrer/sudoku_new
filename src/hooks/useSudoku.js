@@ -38,6 +38,17 @@ const initialGrid = () =>
     Array.from({ length: 9 }, () => ({ value: '', readOnly: false }))
   );
 
+// The API sends numbers (0 = empty) while typed input is a string. Cells always
+// hold strings so that conflict and same-value comparisons work.
+export function normalizeGrid(data) {
+  return data.map(row =>
+    row.map(cell => ({
+      value: cell.value ? String(cell.value) : '',
+      readOnly: Boolean(cell.readOnly),
+    }))
+  );
+}
+
 export default function useSudoku() {
   const [grid, setGrid] = useState(initialGrid());
   const [loading, setLoading] = useState(false);
@@ -55,7 +66,7 @@ export default function useSudoku() {
     const saved = localStorage.getItem('sudokuGrid');
     const parsed = JSON.parse(saved);
     if (parsed && parsed.length) {
-      setGrid(parsed);
+      setGrid(normalizeGrid(parsed));
     } else {
       fetchGrid();
     }
@@ -74,12 +85,7 @@ export default function useSudoku() {
       });
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const data = await response.json();
-      setGrid(data.map(row =>
-        row.map(cell => ({
-          value: cell.value ? cell.value.toString() : '',
-          readOnly: cell.readOnly,
-        }))
-      ));
+      setGrid(normalizeGrid(data));
       setError('');
     } catch {
       setError('Failed to load the grid. Please try again.');
@@ -105,7 +111,7 @@ export default function useSudoku() {
       if (data.error) {
         setError(data.error);
       } else {
-        setGrid(data.result);
+        setGrid(normalizeGrid(data.result));
         setError('');
       }
     } catch {
@@ -132,12 +138,7 @@ export default function useSudoku() {
         setImportError(data.error);
         return false;
       }
-      setGrid(data.grid.map(row =>
-        row.map(cell => ({
-          value: cell.value ? cell.value.toString() : '',
-          readOnly: false,
-        }))
-      ));
+      setGrid(normalizeGrid(data.grid));
       setVictoryDismissed(false);
       setImportError('');
       return true;
