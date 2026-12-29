@@ -4,8 +4,8 @@ function ReviewControls({ selected, onTogglePrinted, onDone }) {
   const canToggle = Boolean(selected?.value);
 
   return (
-    <div className="review">
-      <p className="review-text">
+    <div>
+      <p className="side-text">
         Check the scan against your puzzle. Dashed cells are uncertain.
       </p>
       <div className="button-container">
