@@ -1,6 +1,6 @@
 # Sudoku
 
-A browser-based Sudoku app. Generate puzzles, solve them, or scan one from a photo, including digits you already wrote in.
+A browser-based Sudoku app. Generate puzzles, solve them, or scan one from a photo, including digits you already wrote in. When you are stuck, a hint shows where to look, then why, and the digit only if you ask for it.
 
 Live at **[sudoku.etienne-scherrer.ch](https://sudoku.etienne-scherrer.ch)**
 
@@ -18,7 +18,7 @@ Live at **[sudoku.etienne-scherrer.ch](https://sudoku.etienne-scherrer.ch)**
 api/
 ├── main.py                   ← FastAPI app + routes
 ├── requirements.txt
-├── sudoku/                   ← Board, Solver, Generator, Importer
+├── sudoku/                   ← Board, Solver, Generator, Importer, hints
 └── tests/
 src/                          ← React app
 .docker/
