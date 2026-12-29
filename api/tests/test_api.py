@@ -41,6 +41,16 @@ def test_solve_rejects_a_malformed_grid(malformed):
     assert response.status_code == 422
 
 
+def test_hint_for_a_generated_puzzle_points_at_an_empty_cell():
+    puzzle = client.get("/api/puzzle").json()
+
+    response = client.post("/api/puzzle/hint", json={"grid": puzzle})
+
+    assert response.status_code == 200
+    row, col = response.json()["cell"]
+    assert puzzle[row][col]["value"] == 0
+
+
 def test_import_explains_an_empty_upload():
     response = client.post("/api/puzzle/import", files={"image": ("photo.png", b"")})
 

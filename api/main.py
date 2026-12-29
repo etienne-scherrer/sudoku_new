@@ -6,6 +6,7 @@ import os
 from .sudoku.board import Board
 from .sudoku.solver import Solver
 from .sudoku.generator import Generator
+from .sudoku.hints import find_hint
 from .sudoku.importer import Importer, SudokuImportError
 
 app = FastAPI()
@@ -40,13 +41,21 @@ class Cell(BaseModel):
 Row = Annotated[list[Cell], Field(min_length=9, max_length=9)]
 
 
-class SolveRequest(BaseModel):
+class GridRequest(BaseModel):
     grid: Annotated[list[Row], Field(min_length=9, max_length=9)]
+
+    def board(self) -> Board:
+        return Board.from_array(self.model_dump()["grid"])
+
+
+@app.post("/api/puzzle/hint", dependencies=[Depends(require_api_key)])
+def get_hint(body: GridRequest):
+    return find_hint(body.board())
 
 
 @app.post("/api/puzzle/solve", dependencies=[Depends(require_api_key)])
-def solve_puzzle(body: SolveRequest):
-    board = Board.from_array(body.model_dump()["grid"])
+def solve_puzzle(body: GridRequest):
+    board = body.board()
     solver = Solver()
     if not solver.solve(board):
         return {"error": "This puzzle cannot be solved."}
