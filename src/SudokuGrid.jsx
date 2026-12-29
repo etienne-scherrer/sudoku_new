@@ -4,6 +4,8 @@ import SudokuBoard from './components/SudokuBoard';
 import NumberPad from './components/NumberPad';
 import Controls from './components/Controls';
 import ReviewControls from './components/ReviewControls';
+import HintPanel from './components/HintPanel';
+import { hintView } from './hintView';
 import Modal from './components/Modal';
 import ImportModal from './components/ImportModal';
 
@@ -48,7 +50,13 @@ function SudokuGrid() {
     reviewing,
     isLocked,
     togglePrinted,
+    startReview,
     finishReview,
+    hint,
+    fetchHint,
+    showMoreOfHint,
+    fillHint,
+    closeHint,
     handleInputChange,
     handleKeyDown,
     dismissModal,
@@ -69,7 +77,15 @@ function SudokuGrid() {
   const handlePadInput = (value) =>
     handleInputChange(value, selectedCell.row, selectedCell.col);
 
-  const handleImport = (file) => setPendingImportFile(file);
+  // The selection's own highlights would hide those of the hint
+  const handleHint = () => {
+    setSelectedCell(null);
+    fetchHint();
+  };
+
+  const view = hint && hintView(hint);
+
+  const handleImport = (file) =>setPendingImportFile(file);
 
   const handleImportConfirm = async () => {
     const success = await importGrid(pendingImportFile);
@@ -106,6 +122,7 @@ function SudokuGrid() {
           peers={peers}
           sameValue={sameValue}
           selectedCell={selectedCell}
+          hint={view}
           isComplete={isComplete}
           isLocked={isLocked}
           onInputChange={handleInputChange}
@@ -117,7 +134,15 @@ function SudokuGrid() {
             onInput={handlePadInput}
             disabled={!selectedCell || isLocked(selectedCell.row, selectedCell.col)}
           />
-          {reviewing ? (
+          {view ? (
+            <HintPanel
+              view={view}
+              onNext={showMoreOfHint}
+              onFill={fillHint}
+              onReview={startReview}
+              onClose={closeHint}
+            />
+          ) : reviewing ? (
             <ReviewControls
               selected={selectedCell && grid[selectedCell.row][selectedCell.col]}
               onTogglePrinted={() => togglePrinted(selectedCell.row, selectedCell.col)}
@@ -125,6 +150,7 @@ function SudokuGrid() {
             />
           ) : (
             <Controls
+              onHint={handleHint}
               onClear={clearGrid}
               onGenerate={fetchGrid}
               onSolve={solveSudoku}

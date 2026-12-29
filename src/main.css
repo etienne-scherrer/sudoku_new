@@ -148,6 +148,19 @@ h1 {
   background: #bfdbfe;
 }
 
+.sudoku-input.hint-area {
+  background: #dbeafe;
+}
+
+.sudoku-input.hint-cell {
+  background: #bfdbfe;
+}
+
+.sudoku-input.hint-target {
+  outline: 3px solid #2563eb;
+  outline-offset: -3px;
+}
+
 /* ── Number pad ── */
 .number-pad {
   display: grid;
@@ -179,8 +192,8 @@ h1 {
   cursor: default;
 }
 
-/* ── Scan review ── */
-.review-text {
+/* ── Scan review and hints ── */
+.side-text {
   margin: 0 0 12px;
   font-size: 15px;
   line-height: 1.4;
@@ -191,8 +204,14 @@ h1 {
 /* ── Buttons ── */
 .button-container {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
+}
+
+.btn-hint {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 .btn {

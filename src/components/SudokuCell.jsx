@@ -1,11 +1,14 @@
 import React from 'react';
 
-function SudokuCell({ value, isPrinted, isLocked, isUncertain, isConflict, isPeer, isSameValue, isSelected, onChange, onKeyDown, onFocus, row, col }) {
+function SudokuCell({ value, isPrinted, isLocked, isUncertain, isConflict, isPeer, isSameValue, isSelected, isHintArea, isHintCell, isHintTarget, onChange, onKeyDown, onFocus, row, col }) {
   const cls = ['sudoku-input'];
   if (isPrinted) cls.push('printed');
   if (isUncertain) cls.push('uncertain');
+  if (isHintTarget) cls.push('hint-target');
   if (isSelected) cls.push('selected');
   else if (isConflict) cls.push('conflict');
+  else if (isHintCell) cls.push('hint-cell');
+  else if (isHintArea) cls.push('hint-area');
   else if (isSameValue) cls.push('same-value');
   else if (isPeer) cls.push('peer');
 

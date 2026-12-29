@@ -62,6 +62,10 @@ export default function useSudoku() {
     () => localStorage.getItem('sudokuReviewing') === 'true'
   );
 
+  const [hintState, setHintState] = useState(null);
+  // A hint is only true for the grid it was asked for, so any edit closes it.
+  const hint = hintState?.grid === grid ? hintState : null;
+
   const conflicts = computeConflicts(grid);
   const allFilled = grid.every(row => row.every(cell => cell.value !== ''));
   const isComplete = allFilled && conflicts.size === 0 && !victoryDismissed && !reviewing;
@@ -130,6 +134,36 @@ export default function useSudoku() {
     }
   }
 
+  async function fetchHint() {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/puzzle/hint', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': import.meta.env.VITE_API_KEY || '',
+        },
+        body: JSON.stringify({ grid }),
+      });
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      setHintState({ grid, answer: await response.json(), stage: 0 });
+      setError('');
+    } catch {
+      setError('Failed to get a hint. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const showMoreOfHint = () => setHintState(h => ({ ...h, stage: h.stage + 1 }));
+
+  const closeHint = () => setHintState(null);
+
+  const fillHint = () => {
+    const { cell: [row, col], value } = hint.answer;
+    handleInputChange(String(value), row, col);
+  };
+
   async function importGrid(file) {
     setImporting(true);
     setImportError('');
@@ -188,6 +222,11 @@ export default function useSudoku() {
 
   const togglePrinted = (rowIndex, colIndex) => {
     updateCell(rowIndex, colIndex, cell => ({ readOnly: !cell.readOnly, uncertain: false }));
+  };
+
+  const startReview = () => {
+    closeHint();
+    setReviewing(true);
   };
 
   const finishReview = () => {
@@ -291,7 +330,13 @@ export default function useSudoku() {
     reviewing,
     isLocked,
     togglePrinted,
+    startReview,
     finishReview,
+    hint,
+    fetchHint,
+    showMoreOfHint,
+    fillHint,
+    closeHint,
     handleInputChange,
     handleKeyDown,
     dismissModal,
