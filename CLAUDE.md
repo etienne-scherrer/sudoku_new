@@ -27,8 +27,8 @@ nginx proxies `/api/*` → FastAPI backend on `:8000`; all other paths → React
 ```
 src/              React app (Vite)
 api/
-├── main.py       FastAPI routes (/api/health, /api/puzzle, /api/puzzle/solve, /api/puzzle/import)
-└── sudoku/       Board, Solver, Generator, Importer
+├── main.py       FastAPI routes (/api/health, /api/puzzle, /api/puzzle/solve, /api/puzzle/hint, /api/puzzle/import)
+└── sudoku/       Board, Solver, Generator, Importer, hints
 .docker/
 ├── nginx/        multi-stage build (node → nginx) + proxy config
 └── python/       python:3.12-slim
@@ -40,7 +40,7 @@ compose.override.yml   gitignored — required locally to expose port 8080
 ## Gotchas
 
 - **Photo import**: `grid.py` finds the grid, `reader.py` reads the cells with `digits.onnx`, `importer.py` picks the best grid and rotation. A change to `cut_cells` or `standardize` in `reader.py` needs a new training run, because the model was trained on their output.
-- **`readOnly` in a scanned grid** means the digit is printed. After the review the frontend locks those cells.
+- **`readOnly` in a scanned grid** means the digit is printed. After the review the frontend locks those cells. `hints.py` solves the puzzle from the `readOnly` digits alone and checks all others against that solution.
 - **`API_KEY` env var**: set in `compose.override.yml`; if empty, auth is disabled (fine for local dev).
 - **`compose.override.yml`** is gitignored and required locally. See README for template.
 - **Vite dev server** proxies `/api` to `localhost:8080` (Docker nginx), not directly to the Python process.
