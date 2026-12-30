@@ -66,3 +66,14 @@ make test-api   # Python only, inside the backend image
 ## Deploy
 
 Push to `main`. GitHub Actions runs tests then deploys via SSH.
+
+The server needs a checkout of this repository, and GitHub these values:
+
+| Name | Kind | Value |
+|---|---|---|
+| `SSH_PRIVATE_KEY` | secret | key that may log in to the server |
+| `SERVER_HOST` | secret | address of the server |
+| `DEPLOY_PATH` | secret | path of the checkout on the server |
+| `SERVER_USER` | variable | login on the server |
+
+The workflow connects only to a server with the host key written in `deploy.yml`.
