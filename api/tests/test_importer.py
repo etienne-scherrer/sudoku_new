@@ -164,6 +164,29 @@ def test_does_not_take_pencil_notes_for_digits():
     assert values(scan_image(screenshot())) == SCREENSHOT
 
 
+def test_reads_a_dark_mode_screenshot():
+    assert values(scan_image(255 - screenshot())) == SCREENSHOT
+
+
+def test_reads_a_screenshot_cropped_to_the_grid():
+    inside_the_frame = screenshot()[63:-63, 63:-63]
+
+    assert values(scan_image(inside_the_frame)) == SCREENSHOT
+
+
+def test_finds_a_grid_inside_a_larger_frame():
+    image = screenshot(margin=150)
+    cv2.rectangle(image, (20, 20), (820, 820), 40, 4)
+
+    assert values(scan_image(image)) == SCREENSHOT
+
+
+def test_reads_a_dim_photo_as_dark_on_light():
+    dim = (screenshot() * 0.3).astype(np.uint8)
+
+    assert values(scan_image(dim)) == SCREENSHOT
+
+
 def test_leaves_empty_cells_editable():
     grid = scan("newspaper-framed.png")
 

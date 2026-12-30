@@ -14,21 +14,27 @@ _MASKS = (
     (11, 2, 3), (19, 4, 3), (31, 6, 3), (51, 8, 3),
     (31, 3, 3), (31, 3, 5), (51, 3, 5),
 )
+# A subset for finding the lines and the tiles of a grid without a clear outline
+_FRAMELESS_MASKS = ((11, 2), (31, 6))
+_LINE_LENGTH = 40
 
 
-def find_grids(gray: np.ndarray, limit: int = 3) -> list[np.ndarray]:
+def find_grids(gray: np.ndarray, limit: int = 8) -> list[np.ndarray]:
     """Return the corners of the most grid-like quadrilaterals, best first."""
     scale = 1000 / max(gray.shape)
     interpolation = cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
     small = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=interpolation)
 
-    scored = [(_grid_score(small, corners), corners) for corners in _quadrilaterals(small)]
+    candidates = []
+    for image in (small, 255 - small):  # dark lines, then the light ones of a dark mode
+        candidates += _outlines(image) + _frameless(image)
+    scored = [(_grid_score(small, corners), corners) for corners in candidates]
     scored.sort(key=lambda entry: entry[0], reverse=True)
 
     best: list[np.ndarray] = []
     for _, corners in scored:
         # Different thresholds find the same outline a few pixels apart
-        if all(np.abs(corners - other).max() > 15 for other in best):
+        if all(np.abs(corners - other).max() > 8 for other in best):
             best.append(corners)
         if len(best) == limit:
             break
@@ -36,29 +42,60 @@ def find_grids(gray: np.ndarray, limit: int = 3) -> list[np.ndarray]:
 
 
 def straighten(gray: np.ndarray, corners: np.ndarray) -> np.ndarray:
-    """Warp the quadrilateral to a square of GRID_SIZE pixels."""
+    """Warp the quadrilateral to a square of GRID_SIZE pixels with dark lines on a light ground."""
     end = GRID_SIZE - 1
     target = np.array([[0, 0], [end, 0], [end, end], [0, end]], np.float32)
     transform = cv2.getPerspectiveTransform(corners.astype(np.float32), target)
-    return cv2.warpPerspective(gray, transform, (GRID_SIZE, GRID_SIZE))
+    square = cv2.warpPerspective(gray, transform, (GRID_SIZE, GRID_SIZE))
+    # The ground covers most of the square. It is compared with the other tones and not
+    # with a fixed brightness, because a dim photo is as dark as a dark mode.
+    darkest, ground, lightest = np.percentile(square, (2, 50, 98))
+    return 255 - square if ground < (darkest + lightest) / 2 else square
 
 
-def _quadrilaterals(gray: np.ndarray) -> list[np.ndarray]:
+def _outlines(gray: np.ndarray) -> list[np.ndarray]:
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     found = []
     for block_size, offset, dilation in _MASKS:
-        ink = cv2.adaptiveThreshold(
-            blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block_size, offset,
-        )
-        mask = cv2.dilate(ink, np.ones((dilation, dilation), np.uint8))
-        contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
-        for contour in sorted(contours, key=cv2.contourArea, reverse=True)[:6]:
-            if cv2.contourArea(contour) < gray.size * 0.06:
-                break
+        mask = cv2.dilate(_ink(blurred, block_size, offset), np.ones((dilation, dilation), np.uint8))
+        for contour in _large_contours(mask, 6):
             corners = _corners(contour)
             if corners is not None:
                 found.append(corners)
     return found
+
+
+def _frameless(gray: np.ndarray) -> list[np.ndarray]:
+    """Find grids by their inner lines, or by their tiles if they have no lines."""
+    found = []
+    for block_size, offset in _FRAMELESS_MASKS:
+        ink = _ink(gray, block_size, offset)
+        lines = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((1, _LINE_LENGTH), np.uint8))
+        lines |= cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((_LINE_LENGTH, 1), np.uint8))
+        for mask in (cv2.dilate(lines, np.ones((5, 5), np.uint8)), cv2.dilate(ink, np.ones((9, 9), np.uint8))):
+            for contour in _large_contours(mask, 4):
+                corners = _corners(contour)
+                if corners is not None:
+                    found.append(corners)
+                left, top, width, height = cv2.boundingRect(contour)
+                if 0.8 < width / height < 1.25:
+                    right, bottom = left + width - 1, top + height - 1
+                    found.append(np.array(
+                        [[left, top], [right, top], [right, bottom], [left, bottom]], np.float32,
+                    ))
+    return found
+
+
+def _ink(gray: np.ndarray, block_size: int, offset: int) -> np.ndarray:
+    return cv2.adaptiveThreshold(
+        gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block_size, offset,
+    )
+
+
+def _large_contours(mask: np.ndarray, limit: int) -> list[np.ndarray]:
+    contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    largest = sorted(contours, key=cv2.contourArea, reverse=True)[:limit]
+    return [contour for contour in largest if cv2.contourArea(contour) >= mask.size * 0.06]
 
 
 def _corners(contour: np.ndarray) -> np.ndarray | None:

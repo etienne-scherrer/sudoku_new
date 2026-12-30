@@ -15,6 +15,8 @@ UNCERTAIN_BELOW = 0.8
 # means the photo shows something else or the grid was cut out wrongly.
 MIN_DIGITS = 17
 MIN_MEAN_CONFIDENCE = 0.8
+# Above this, a reading that follows the rules of sudoku ends the search
+SURE_CONFIDENCE = 0.95
 
 # The digit model breaks when two threads use it, and a decoded photo can take a lot of memory.
 _ONE_PHOTO_AT_A_TIME = Lock()
@@ -58,14 +60,31 @@ class Importer:
         return gray
 
     def _read_best_grid(self, gray: np.ndarray) -> list[Reading] | None:
-        """Read every candidate in all four rotations and keep the most confident one."""
-        best, best_confidence = None, MIN_MEAN_CONFIDENCE
+        """Read the candidates in all four rotations and keep the most plausible reading."""
+        best, best_score = None, -np.inf
         for corners in find_grids(gray):
             grid = straighten(gray, corners)
             for quarter_turns in range(4):
                 readings = read_cells(np.rot90(grid, quarter_turns).copy())
                 confidence = float(np.mean([reading.confidence for reading in readings]))
                 digits = sum(reading.value != 0 for reading in readings)
-                if digits >= MIN_DIGITS and confidence > best_confidence:
-                    best, best_confidence = readings, confidence
+                if digits < MIN_DIGITS or confidence <= MIN_MEAN_CONFIDENCE:
+                    continue
+                repeated = _count_repeated(readings)
+                if confidence >= SURE_CONFIDENCE and not repeated:
+                    return readings
+                # A wrongly cut or rotated grid breaks the rules far more often than a person does
+                score = confidence - repeated / 81
+                if score > best_score:
+                    best, best_score = readings, score
         return best
+
+
+def _count_repeated(readings: list[Reading]) -> int:
+    """Count the digits that appear again in their row, column or box."""
+    values = np.array([reading.value for reading in readings]).reshape(9, 9)
+    boxes = values.reshape(3, 3, 3, 3).swapaxes(1, 2).reshape(9, 9)
+    return sum(
+        np.count_nonzero(unit) - len(np.unique(unit[unit > 0]))
+        for unit in (*values, *values.T, *boxes)
+    )
