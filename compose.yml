@@ -27,8 +27,6 @@ services:
     restart: unless-stopped
     networks:
       - sudoku-network
-    environment:
-      API_KEY: ${API_KEY:-}
 
 networks:
   sudoku-network:
