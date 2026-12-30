@@ -12,6 +12,7 @@ services:
       - traefik
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
       - "traefik.http.routers.sudoku.rule=Host(`sudoku.etienne-scherrer.ch`)"
       - "traefik.http.routers.sudoku.entrypoints=websecure"
       - "traefik.http.routers.sudoku.tls.certresolver=letsencrypt"
