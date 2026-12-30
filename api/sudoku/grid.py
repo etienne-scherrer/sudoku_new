@@ -41,12 +41,17 @@ def find_grids(gray: np.ndarray, limit: int = 8) -> list[np.ndarray]:
     return [corners / scale for corners in best]
 
 
-def straighten(gray: np.ndarray, corners: np.ndarray) -> np.ndarray:
-    """Warp the quadrilateral to a square of GRID_SIZE pixels with dark lines on a light ground."""
+def cut_out(image: np.ndarray, corners: np.ndarray) -> np.ndarray:
+    """Warp the quadrilateral to a square of GRID_SIZE pixels."""
     end = GRID_SIZE - 1
     target = np.array([[0, 0], [end, 0], [end, end], [0, end]], np.float32)
     transform = cv2.getPerspectiveTransform(corners.astype(np.float32), target)
-    square = cv2.warpPerspective(gray, transform, (GRID_SIZE, GRID_SIZE))
+    return cv2.warpPerspective(image, transform, (GRID_SIZE, GRID_SIZE))
+
+
+def straighten(gray: np.ndarray, corners: np.ndarray) -> np.ndarray:
+    """Cut the quadrilateral out as a square with dark lines on a light ground."""
+    square = cut_out(gray, corners)
     # The ground covers most of the square. It is compared with the other tones and not
     # with a fixed brightness, because a dim photo is as dark as a dark mode.
     darkest, ground, lightest = np.percentile(square, (2, 50, 98))

@@ -1,12 +1,14 @@
 import React from 'react';
 
-function ReviewControls({ selected, onTogglePrinted, onDone }) {
+function ReviewControls({ selected, uncertainCount, onTogglePrinted, onDone }) {
   const canToggle = Boolean(selected?.value);
 
   return (
     <div>
       <p className="side-text">
-        Check the scan against your puzzle. Dashed cells are uncertain.
+        Check the digits against your puzzle.
+        {uncertainCount === 1 && ' 1 uncertain cell is marked in yellow.'}
+        {uncertainCount > 1 && ` ${uncertainCount} uncertain cells are marked in yellow.`}
       </p>
       <div className="button-container">
         <button

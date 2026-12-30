@@ -62,6 +62,9 @@ export default function useSudoku() {
     () => localStorage.getItem('sudokuReviewing') === 'true'
   );
 
+  // Kept after the review, because a hint can send the player back to it
+  const [photo, setPhoto] = useState(() => localStorage.getItem('sudokuPhoto'));
+
   const [hintState, setHintState] = useState(null);
   // A hint is only true for the grid it was asked for, so any edit closes it.
   const hint = hintState?.grid === grid ? hintState : null;
@@ -89,6 +92,11 @@ export default function useSudoku() {
     localStorage.setItem('sudokuReviewing', String(reviewing));
   }, [reviewing]);
 
+  useEffect(() => {
+    if (photo) localStorage.setItem('sudokuPhoto', photo);
+    else localStorage.removeItem('sudokuPhoto');
+  }, [photo]);
+
   async function fetchGrid() {
     setLoading(true);
     setVictoryDismissed(false);
@@ -97,6 +105,7 @@ export default function useSudoku() {
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const data = await response.json();
       setGrid(normalizeGrid(data));
+      setPhoto(null);
       setError('');
     } catch {
       setError('Failed to load the grid. Please try again.');
@@ -173,6 +182,7 @@ export default function useSudoku() {
         return false;
       }
       setGrid(normalizeGrid(data.grid));
+      setPhoto(data.photo);
       setReviewing(true);
       setVictoryDismissed(false);
       setImportError('');
@@ -319,6 +329,7 @@ export default function useSudoku() {
     importGrid,
     clearGrid,
     reviewing,
+    photo,
     isLocked,
     togglePrinted,
     startReview,

@@ -1,3 +1,4 @@
+import base64
 import os
 from fastapi import FastAPI, File, UploadFile
 from pydantic import BaseModel, Field
@@ -60,7 +61,8 @@ def solve_puzzle(body: GridRequest):
 def import_puzzle(image: UploadFile = File(...)):
     data = image.file.read()
     try:
-        grid = Importer().import_image(data)
+        scan = Importer().import_image(data)
     except SudokuImportError as e:
         return {"error": str(e)}
-    return {"grid": grid}
+    photo = base64.b64encode(scan.photo).decode()
+    return {"grid": scan.grid, "photo": f"data:image/jpeg;base64,{photo}"}

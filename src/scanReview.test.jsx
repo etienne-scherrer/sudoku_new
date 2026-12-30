@@ -22,7 +22,9 @@ const scanned = () => {
 
 const cell = (row, col) => screen.getByLabelText(new RegExp(`^Row ${row} Column ${col}\\b`));
 const button = name => screen.getByRole('button', { name });
-const isUncertain = element => /uncertain/.test(element.getAttribute('aria-label'));
+const PHOTO = 'data:image/jpeg;base64,cGhvdG8=';
+const photo = () => screen.queryByRole('img', { name: 'Your photo' });
+const isUncertain =element => /uncertain/.test(element.getAttribute('aria-label'));
 
 let scanResult;
 
@@ -33,7 +35,7 @@ beforeEach(() => {
   scanResult = scanned();
   vi.stubGlobal('fetch', vi.fn(async url => ({
     ok: true,
-    json: async () => (url.endsWith('/import') ? { grid: scanResult } : empty()),
+    json: async () => (url.endsWith('/import') ? { grid: scanResult, photo: PHOTO } : empty()),
   })));
 });
 
@@ -102,4 +104,31 @@ test('the review survives a reload', async () => {
 
   expect(button('Done')).toBeTruthy();
   expect(isUncertain(cell(1, 2))).toBe(true);
+  expect(photo().src).toBe(PHOTO);
+});
+
+test('the photo is shown during the review only', async () => {
+  await scan();
+  expect(photo().src).toBe(PHOTO);
+
+  fireEvent.click(button('Done'));
+  expect(photo()).toBeNull();
+});
+
+test('the photo of an earlier scan is not shown for a new puzzle', async () => {
+  await scan();
+  fireEvent.click(button('Done'));
+  fireEvent.click(button('Generate'));
+  await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+
+  expect(localStorage.getItem('sudokuPhoto')).toBeNull();
+});
+
+test('the review says how many cells are uncertain until they are settled', async () => {
+  await scan();
+  expect(screen.getByText(/1 uncertain cell\b/)).toBeTruthy();
+
+  fireEvent.focus(cell(1, 2));
+  fireEvent.click(button('1'));
+  expect(screen.queryByText(/uncertain cell/)).toBeNull();
 });

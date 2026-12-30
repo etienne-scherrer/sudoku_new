@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from api.sudoku.importer import Importer, SudokuImportError
+from api.sudoku.reader import read_cells
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -75,7 +76,7 @@ PEN = {(0, 1), (0, 2), (0, 6), (2, 2), (5, 0), (6, 2), (7, 0), (8, 5)}
 
 
 def scan(photo):
-    return Importer().import_image((FIXTURES / photo).read_bytes())
+    return Importer().import_image((FIXTURES / photo).read_bytes()).grid
 
 
 def values(grid):
@@ -156,8 +157,12 @@ def draw_text(image, text, position, scale, width):
     cv2.putText(image, text, position, cv2.FONT_HERSHEY_SIMPLEX, scale, 40, width, cv2.LINE_AA)
 
 
-def scan_image(image):
+def import_image(image):
     return Importer().import_image(cv2.imencode(".png", image)[1].tobytes())
+
+
+def scan_image(image):
+    return import_image(image).grid
 
 
 def test_does_not_take_pencil_notes_for_digits():
@@ -179,6 +184,27 @@ def test_finds_a_grid_inside_a_larger_frame():
     cv2.rectangle(image, (20, 20), (820, 820), 40, 4)
 
     assert values(scan_image(image)) == SCREENSHOT
+
+
+@pytest.mark.parametrize("quarter_turns", [0, 1])
+def test_returns_the_photo_cut_and_turned_to_match_the_cells(quarter_turns):
+    image = np.rot90(255 - screenshot(margin=150), quarter_turns)
+
+    photo = cv2.imdecode(np.frombuffer(import_image(image).photo, np.uint8), cv2.IMREAD_GRAYSCALE)
+
+    assert np.median(photo) < 50, "a dark mode screenshot stays dark"
+    digits = "".join(str(reading.value) for reading in read_cells(255 - photo))
+    assert digits == "".join(SCREENSHOT)
+
+
+def test_returns_the_photo_in_color():
+    image = cv2.cvtColor(screenshot(), cv2.COLOR_GRAY2BGR)
+    image[..., 0] = 255  # a blue tint
+
+    photo = cv2.imdecode(np.frombuffer(import_image(image).photo, np.uint8), cv2.IMREAD_COLOR)
+
+    blue, _, red = photo[photo.shape[0] // 2 - 5].reshape(-1, 3).min(0)
+    assert blue > red + 50
 
 
 def test_reads_a_dim_photo_as_dark_on_light():

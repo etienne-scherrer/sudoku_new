@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from threading import Lock
+from typing import NamedTuple
 
 import cv2
 import numpy as np
 
-from .grid import find_grids, straighten
+from .grid import cut_out, find_grids, straighten
 from .printed import recover_printed
 from .reader import Reading, read_cells
 
@@ -26,15 +27,27 @@ class SudokuImportError(RuntimeError):
     """Raised for expected, user-facing import failures (bad image, no grid found)."""
 
 
+class Scan(NamedTuple):
+    grid: list[list[dict]]  # readOnly marks a printed digit, uncertain a doubtful reading
+    photo: bytes  # a JPEG of the grid, cut out and turned so that it matches the cells
+
+
+class _Found(NamedTuple):
+    readings: list[Reading]
+    corners: np.ndarray
+    quarter_turns: int
+
+
 class Importer:
-    def import_image(self, image_bytes: bytes) -> list[list[dict]]:
-        """Return 9x9 cells; readOnly marks a printed digit, uncertain a doubtful reading."""
+    def import_image(self, image_bytes: bytes) -> Scan:
         with _ONE_PHOTO_AT_A_TIME:
-            readings = self._read_best_grid(self._decode(image_bytes))
-        if readings is None:
-            raise SudokuImportError(
-                "No sudoku grid detected in this image. Try a clearer photo or screenshot."
-            )
+            found = self._read_best_grid(self._decode(image_bytes, cv2.IMREAD_GRAYSCALE))
+            if found is None:
+                raise SudokuImportError(
+                    "No sudoku grid detected in this image. Try a clearer photo or screenshot."
+                )
+            photo = self._photo_of(found, image_bytes)
+        readings = found.readings
 
         recovered = recover_printed(readings)
         cells = [
@@ -45,21 +58,27 @@ class Importer:
             }
             for cell, reading in enumerate(readings)
         ]
-        return [cells[start: start + 9] for start in range(0, 81, 9)]
+        return Scan([cells[start: start + 9] for start in range(0, 81, 9)], photo)
 
-    def _decode(self, image_bytes: bytes) -> np.ndarray:
+    def _photo_of(self, found: _Found, image_bytes: bytes) -> bytes:
+        # In color, because that is often what tells a pen from print
+        square = cut_out(self._decode(image_bytes, cv2.IMREAD_COLOR), found.corners)
+        upright = np.rot90(square, found.quarter_turns)
+        return cv2.imencode(".jpg", upright, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+
+    def _decode(self, image_bytes: bytes, mode: int) -> np.ndarray:
         buf = np.frombuffer(image_bytes, np.uint8)
         # imdecode returns None for undecodable data but throws on an empty buffer,
         # and on more pixels than OPENCV_IO_MAX_IMAGE_PIXELS (set in the Dockerfile)
         try:
-            gray = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE) if buf.size else None
+            image = cv2.imdecode(buf, mode) if buf.size else None
         except cv2.error:
             raise SudokuImportError("This image is too large to read. Try a smaller one.") from None
-        if gray is None:
+        if image is None:
             raise SudokuImportError("Failed to decode image")
-        return gray
+        return image
 
-    def _read_best_grid(self, gray: np.ndarray) -> list[Reading] | None:
+    def _read_best_grid(self, gray: np.ndarray) -> _Found | None:
         """Read the candidates in all four rotations and keep the most plausible reading."""
         best, best_score = None, -np.inf
         for corners in find_grids(gray):
@@ -70,13 +89,14 @@ class Importer:
                 digits = sum(reading.value != 0 for reading in readings)
                 if digits < MIN_DIGITS or confidence <= MIN_MEAN_CONFIDENCE:
                     continue
+                found = _Found(readings, corners, quarter_turns)
                 repeated = _count_repeated(readings)
                 if confidence >= SURE_CONFIDENCE and not repeated:
-                    return readings
+                    return found
                 # A wrongly cut or rotated grid breaks the rules far more often than a person does
                 score = confidence - repeated / 81
                 if score > best_score:
-                    best, best_score = readings, score
+                    best, best_score = found, score
         return best
 
 

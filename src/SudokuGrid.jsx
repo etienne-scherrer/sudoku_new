@@ -4,6 +4,7 @@ import SudokuBoard from './components/SudokuBoard';
 import NumberPad from './components/NumberPad';
 import Controls from './components/Controls';
 import ReviewControls from './components/ReviewControls';
+import ScanPhoto from './components/ScanPhoto';
 import HintPanel from './components/HintPanel';
 import { hintView } from './hintView';
 import Modal from './components/Modal';
@@ -48,6 +49,7 @@ function SudokuGrid() {
     importGrid,
     clearGrid,
     reviewing,
+    photo,
     isLocked,
     togglePrinted,
     startReview,
@@ -84,6 +86,7 @@ function SudokuGrid() {
   };
 
   const view = hint && hintView(hint);
+  const comparing = reviewing && Boolean(photo);
 
   const handleImport = (file) =>setPendingImportFile(file);
 
@@ -115,7 +118,11 @@ function SudokuGrid() {
       <Modal isOpen={isModalOpen} onClose={dismissModal}>
         {modalContent()}
       </Modal>
-      <div className="game" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSelectedCell(null); }}>
+      <div
+        className={`game${comparing ? ' comparing' : ''}`}
+        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSelectedCell(null); }}
+      >
+        {comparing && <ScanPhoto photo={photo} grid={grid} selectedCell={selectedCell} />}
         <SudokuBoard
           grid={grid}
           conflicts={conflicts}
@@ -145,6 +152,7 @@ function SudokuGrid() {
           ) : reviewing ? (
             <ReviewControls
               selected={selectedCell && grid[selectedCell.row][selectedCell.col]}
+              uncertainCount={grid.flat().filter(cell => cell.uncertain).length}
               onTogglePrinted={() => togglePrinted(selectedCell.row, selectedCell.col)}
               onDone={finishReview}
             />
