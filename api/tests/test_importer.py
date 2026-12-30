@@ -4,8 +4,6 @@ import cv2
 import numpy as np
 import pytest
 
-from api.sudoku.board import Board
-from api.sudoku.hints import find_hint
 from api.sudoku.importer import Importer, SudokuImportError
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -112,24 +110,22 @@ def test_tells_pen_from_print():
     assert len(editable ^ PEN) <= 1
 
 
-def test_scan_of_a_thin_typeface_leads_to_a_hint():
-    grid = scan("thin-typeface.png")
-
-    assert find_hint(Board.from_array(grid))["kind"] == "step"
-
-
-def test_asks_to_check_digits_that_only_the_puzzle_shows_to_be_printed(monkeypatch):
-    thin = scan("thin-typeface.png")
+def test_reads_a_thin_typeface_as_printed_without_help_from_the_puzzle(monkeypatch):
     monkeypatch.setattr("api.sudoku.importer.recover_printed", lambda readings: set())
-    as_read = scan("thin-typeface.png")
 
-    recovered = [
-        thin[r][c]
-        for r in range(9) for c in range(9)
-        if thin[r][c]["readOnly"] and not as_read[r][c]["readOnly"]
-    ]
-    assert recovered
-    assert all(cell["uncertain"] for cell in recovered)
+    digits = [cell for row in scan("thin-typeface.png") for cell in row if cell["value"]]
+
+    assert all(cell["readOnly"] for cell in digits)
+
+
+def test_locks_recovered_digits_but_asks_to_check_them(monkeypatch):
+    pen_cell = 1
+    monkeypatch.setattr("api.sudoku.importer.recover_printed", lambda readings: {pen_cell})
+
+    cell = scan("half-filled.jpg")[0][pen_cell]
+
+    assert cell["readOnly"]
+    assert cell["uncertain"]
 
 
 def test_leaves_empty_cells_editable():

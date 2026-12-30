@@ -17,9 +17,11 @@ sys.path.insert(0, str(ROOT))
 
 from api.sudoku.grid import find_grids, straighten  # noqa: E402
 from api.sudoku.reader import CELL_SIZE, cut_cells, standardize  # noqa: E402
+from training.typefaces import draw_digits, load_fonts  # noqa: E402
 
 BATCH = 128
-PASTED_PER_BATCH = 64
+PASTED_PER_BATCH = 64  # of each kind, handwritten and printed
+EMPTY_PER_BATCH = 16
 rng = np.random.default_rng(0)
 
 
@@ -107,11 +109,29 @@ def draw_european_digit() -> tuple[np.ndarray, int]:
     return cv2.resize(image, (28, 28), interpolation=cv2.INTER_AREA), digit
 
 
-def paste_digit(cell: np.ndarray, digit: np.ndarray) -> np.ndarray:
+def draw_empty_cell() -> np.ndarray:
+    """Draw an empty cell of a screenshot, which has no paper grain and crisp lines."""
+    # The size and the line positions are those of the area that cut_cells takes per cell
+    size = 68
+    cell = np.full((size, size), rng.uniform(170, 255), np.float32)
+    for vertical in (False, True):
+        for position in (2, size - 2):
+            half = rng.uniform(0.5, 3)
+            start, end = (round(max(0, position + offset)) for offset in (-half, half))
+            line = np.s_[:, start:end] if vertical else np.s_[start:end, :]
+            cell[line] = rng.uniform(0, 170)
+    return cv2.resize(cell, (CELL_SIZE, CELL_SIZE), interpolation=cv2.INTER_AREA)
+
+
+def paste_digit(cell: np.ndarray, digit: np.ndarray, tilt: float) -> np.ndarray:
+    if rng.random() < 0.5:
+        # As coarse as MNIST, so that sharpness does not give a printed digit away
+        digit = cv2.resize(digit, (28, 28), interpolation=cv2.INTER_AREA)
     size = int(rng.integers(22, 36))
-    ink = cv2.resize(digit, (size, size))
-    rotation = cv2.getRotationMatrix2D((size / 2, size / 2), rng.uniform(-12, 12), 1)
-    ink = cv2.warpAffine(ink, rotation, (size, size)) / 255 * rng.uniform(0.5, 0.95)
+    shrinks = size < len(digit)
+    ink = cv2.resize(digit, (size, size), interpolation=cv2.INTER_AREA if shrinks else cv2.INTER_LINEAR)
+    rotation = cv2.getRotationMatrix2D((size / 2, size / 2), rng.uniform(-tilt, tilt), 1)
+    ink = cv2.warpAffine(ink, rotation, (size, size)) / 255 * rng.uniform(0.5, 1)
     top, left = rng.integers(0, CELL_SIZE + 1 - size, 2)
     result = cell.astype(float)
     area = result[top: top + size, left: left + size]
@@ -133,26 +153,41 @@ def distort(cell: np.ndarray) -> np.ndarray:
     return np.clip(result * rng.uniform(0.6, 1.2) + noise, 0, 255)
 
 
-def batches(cells, digits, handwritten, mnist):
+def batches(cells, digits, handwritten, mnist, typeset):
     empty = cells[digits == 0]
+
+    def background() -> np.ndarray:
+        return draw_empty_cell() if rng.random() < 0.5 else empty[rng.integers(len(empty))]
+
     order = rng.permutation(len(cells))
     for start in range(0, len(cells), BATCH):
         chosen = order[start: start + BATCH]
         x, y, h = list(cells[chosen]), list(digits[chosen]), list(handwritten[chosen])
+        # Both kinds are pasted on the same backgrounds. With only handwriting pasted,
+        # the model takes any clean digit in an unknown typeface for handwriting.
         for _ in range(PASTED_PER_BATCH):
             if rng.random() < 0.15:
                 ink, digit = draw_european_digit()
             else:
                 i = rng.integers(len(mnist[0]))
                 ink, digit = mnist[0][i], int(mnist[1][i])
-            x.append(paste_digit(empty[rng.integers(len(empty))], ink))
+            x.append(paste_digit(background(), ink, tilt=12))
             y.append(digit)
             h.append(1)
+
+            i = rng.integers(len(typeset[0]))
+            x.append(paste_digit(background(), typeset[0][i], tilt=3))
+            y.append(int(typeset[1][i]))
+            h.append(0)
+        for _ in range(EMPTY_PER_BATCH):
+            x.append(draw_empty_cell())
+            y.append(0)
+            h.append(0)
         images = standardize(np.stack([distort(cell) for cell in x]))
         yield torch.from_numpy(images)[:, None], torch.tensor(y), torch.tensor(h)
 
 
-def fit(cells, digits, handwritten, mnist, epochs: int) -> DigitNet:
+def fit(cells, digits, handwritten, mnist, typeset, epochs: int) -> DigitNet:
     cells = cells.reshape(-1, CELL_SIZE, CELL_SIZE)
     digits, handwritten = digits.ravel(), handwritten.ravel()
     net = DigitNet()
@@ -162,7 +197,7 @@ def fit(cells, digits, handwritten, mnist, epochs: int) -> DigitNet:
     for epoch in range(epochs):
         net.train()
         losses = []
-        for x, y, h in batches(cells, digits, handwritten, mnist):
+        for x, y, h in batches(cells, digits, handwritten, mnist, typeset):
             scores = net(x)
             filled = y > 0
             loss = F.cross_entropy(scores[:, :10], y, label_smoothing=0.03)
@@ -189,22 +224,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, help="checkout of wichtounet/sudoku_dataset")
     parser.add_argument("mnist", type=Path, help="folder with the two MNIST training files")
-    parser.add_argument("names", type=Path, help="file with one training image name per line")
+    parser.add_argument("typefaces", type=Path, help="folder with the fonts in typefaces.txt")
+    parser.add_argument("names",type=Path, help="file with one training image name per line")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--output", type=Path, default=ROOT / "api/sudoku/digits.onnx")
     args = parser.parse_args()
 
     torch.manual_seed(0)
     mnist = load_mnist(args.mnist)
+    typeset = draw_digits(load_fonts(args.typefaces, size=96))
     cells, digits, handwritten = load_grids(
         args.dataset, [Path(name).stem for name in args.names.read_text().split()],
     )
     print(f"{len(cells)} training grids", flush=True)
 
-    keep = readable(fit(cells, digits, handwritten, mnist, 3), cells, digits)
+    keep = readable(fit(cells, digits, handwritten, mnist, typeset, 3), cells, digits)
     print(f"{(~keep).sum()} unreadable grids dropped", flush=True)
 
-    net = fit(cells[keep], digits[keep], handwritten[keep], mnist, args.epochs)
+    net = fit(cells[keep], digits[keep], handwritten[keep], mnist, typeset, args.epochs)
     torch.onnx.export(
         net, torch.zeros(1, 1, CELL_SIZE, CELL_SIZE), str(args.output),
         input_names=["cells"], output_names=["scores"],
