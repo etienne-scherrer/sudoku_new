@@ -63,13 +63,15 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           # The commit the tests passed on, not whatever main has moved to since
           DEPLOY_REF: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
         run: |
-          # shellcheck disable=SC2029 # DEPLOY_PATH and DEPLOY_REF are meant to expand on the runner
+          # shellcheck disable=SC2029 # The variables are meant to expand on the runner
           ssh "${SERVER_USER}@${SERVER_HOST}" "
             set -e
             cd ${DEPLOY_PATH}
             git fetch origin main
             git reset --hard ${DEPLOY_REF}
+            export SENTRY_DSN='${SENTRY_DSN}' SENTRY_RELEASE='${DEPLOY_REF}'
             docker compose up -d --build --force-recreate --remove-orphans
           "
 

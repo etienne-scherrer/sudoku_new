@@ -1,3 +1,5 @@
+// First, so that it also catches errors while the other modules load
+import './reportingInit';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
