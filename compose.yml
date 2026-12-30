@@ -7,6 +7,10 @@ services:
       dockerfile: .docker/nginx/Dockerfile
     container_name: sudoku_frontend
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128M
     networks:
       - sudoku-network
       - traefik
@@ -26,6 +30,11 @@ services:
       dockerfile: .docker/python/Dockerfile
     container_name: sudoku_backend
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 768M
     networks:
       - sudoku-network
 
