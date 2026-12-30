@@ -50,9 +50,10 @@ def solve_puzzle(body: GridRequest):
     return {"result": board.to_array()}
 
 
+# Not async: reading a photo takes about a second, which would hold up every other request.
 @app.post("/api/puzzle/import")
-async def import_puzzle(image: UploadFile = File(...)):
-    data = await image.read()
+def import_puzzle(image: UploadFile = File(...)):
+    data = image.file.read()
     try:
         grid = Importer().import_image(data)
     except SudokuImportError as e:

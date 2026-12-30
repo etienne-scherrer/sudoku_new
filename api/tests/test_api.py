@@ -1,3 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import cv2
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,6 +54,30 @@ def test_hint_for_a_generated_puzzle_points_at_an_empty_cell():
     assert response.status_code == 200
     row, col = response.json()["cell"]
     assert puzzle[row][col]["value"] == 0
+
+
+def test_import_refuses_a_small_file_that_decodes_to_a_huge_image():
+    huge = cv2.imencode(".png", np.zeros((12000, 12000), np.uint8))[1].tobytes()
+
+    response = client.post("/api/puzzle/import", files={"image": ("photo.png", huge)})
+
+    assert response.status_code == 200
+    assert "too large" in response.json()["error"]
+
+
+def test_photos_imported_at_the_same_time_are_all_read():
+    photo = (Path(__file__).parent / "fixtures" / "newspaper-tilted.png").read_bytes()
+
+    def scan(_):
+        return client.post("/api/puzzle/import", files={"image": ("photo.png", photo)})
+
+    expected = scan(0).json()
+    assert expected["grid"]
+    with ThreadPoolExecutor(6) as pool:
+        responses = list(pool.map(scan, range(6)))
+
+    assert [response.status_code for response in responses] == [200] * 6
+    assert all(response.json() == expected for response in responses)
 
 
 def test_import_explains_an_empty_upload():
