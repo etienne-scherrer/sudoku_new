@@ -128,6 +128,42 @@ def test_locks_recovered_digits_but_asks_to_check_them(monkeypatch):
     assert cell["uncertain"]
 
 
+SCREENSHOT = PRINTED["thin-typeface.png"]
+CELL = 60
+
+
+def screenshot(margin=60, notes=(2, 5, 8)):
+    """Draw the puzzle with pencil notes in every empty cell."""
+    size = 2 * margin + 9 * CELL
+    image = np.full((size, size), 250, np.uint8)
+    for i in range(10):
+        position, end, width = margin + i * CELL, margin + 9 * CELL, 3 if i % 3 == 0 else 1
+        cv2.line(image, (margin, position), (end, position), 40, width)
+        cv2.line(image, (position, margin), (position, end), 40, width)
+    for r in range(9):
+        for c in range(9):
+            left, top = margin + c * CELL, margin + r * CELL
+            if SCREENSHOT[r][c] != "0":
+                draw_text(image, SCREENSHOT[r][c], (left + 18, top + 43), 1.2, 2)
+                continue
+            for note in notes:
+                row, column = divmod(note - 1, 3)
+                draw_text(image, str(note), (left + 6 + 18 * column, top + 18 + 18 * row), 0.45, 1)
+    return image
+
+
+def draw_text(image, text, position, scale, width):
+    cv2.putText(image, text, position, cv2.FONT_HERSHEY_SIMPLEX, scale, 40, width, cv2.LINE_AA)
+
+
+def scan_image(image):
+    return Importer().import_image(cv2.imencode(".png", image)[1].tobytes())
+
+
+def test_does_not_take_pencil_notes_for_digits():
+    assert values(scan_image(screenshot())) == SCREENSHOT
+
+
 def test_leaves_empty_cells_editable():
     grid = scan("newspaper-framed.png")
 

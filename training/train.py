@@ -17,11 +17,14 @@ sys.path.insert(0, str(ROOT))
 
 from api.sudoku.grid import find_grids, straighten  # noqa: E402
 from api.sudoku.reader import CELL_SIZE, cut_cells, standardize  # noqa: E402
+from training.scans import load_scans  # noqa: E402
 from training.typefaces import draw_digits, load_fonts  # noqa: E402
 
 BATCH = 128
 PASTED_PER_BATCH = 64  # of each kind, handwritten and printed
 EMPTY_PER_BATCH = 16
+SCANNED_PER_BATCH = 128
+UNKNOWN = -1  # the scans do not tell print from handwriting
 rng = np.random.default_rng(0)
 
 
@@ -153,8 +156,9 @@ def distort(cell: np.ndarray) -> np.ndarray:
     return np.clip(result * rng.uniform(0.6, 1.2) + noise, 0, 255)
 
 
-def batches(cells, digits, handwritten, mnist, typeset):
+def batches(cells, digits, handwritten, mnist, typeset, scans):
     empty = cells[digits == 0]
+    scanned_cells, scanned_digits = scans[0].reshape(-1, CELL_SIZE, CELL_SIZE), scans[1].ravel()
 
     def background() -> np.ndarray:
         return draw_empty_cell() if rng.random() < 0.5 else empty[rng.integers(len(empty))]
@@ -183,11 +187,15 @@ def batches(cells, digits, handwritten, mnist, typeset):
             x.append(draw_empty_cell())
             y.append(0)
             h.append(0)
+        chosen = rng.integers(len(scanned_cells), size=SCANNED_PER_BATCH)
+        x += list(scanned_cells[chosen])
+        y += list(scanned_digits[chosen])
+        h += [UNKNOWN] * SCANNED_PER_BATCH
         images = standardize(np.stack([distort(cell) for cell in x]))
         yield torch.from_numpy(images)[:, None], torch.tensor(y), torch.tensor(h)
 
 
-def fit(cells, digits, handwritten, mnist, typeset, epochs: int) -> DigitNet:
+def fit(cells, digits, handwritten, mnist, typeset, scans, epochs: int) -> DigitNet:
     cells = cells.reshape(-1, CELL_SIZE, CELL_SIZE)
     digits, handwritten = digits.ravel(), handwritten.ravel()
     net = DigitNet()
@@ -197,9 +205,9 @@ def fit(cells, digits, handwritten, mnist, typeset, epochs: int) -> DigitNet:
     for epoch in range(epochs):
         net.train()
         losses = []
-        for x, y, h in batches(cells, digits, handwritten, mnist, typeset):
+        for x, y, h in batches(cells, digits, handwritten, mnist, typeset, scans):
             scores = net(x)
-            filled = y > 0
+            filled = (y > 0) & (h != UNKNOWN)
             loss = F.cross_entropy(scores[:, :10], y, label_smoothing=0.03)
             loss = loss + 0.5 * F.cross_entropy(scores[filled, 10:], h[filled])
             optimizer.zero_grad()
@@ -211,11 +219,11 @@ def fit(cells, digits, handwritten, mnist, typeset, epochs: int) -> DigitNet:
     return net.eval()
 
 
-def readable(net: DigitNet, cells: np.ndarray, digits: np.ndarray) -> np.ndarray:
+def readable(net: DigitNet, cells: np.ndarray, digits: np.ndarray, share: float) -> np.ndarray:
     """Find the grids that match their labels; a few are sideways or badly straightened."""
     with torch.no_grad():
         return np.array([
-            (net(torch.from_numpy(standardize(c))[:, None])[:, :10].argmax(1).numpy() == d).mean() > 0.8
+            (net(torch.from_numpy(standardize(c))[:, None])[:, :10].argmax(1).numpy() == d).mean() > share
             for c, d in zip(cells, digits)
         ])
 
@@ -225,7 +233,8 @@ def main() -> None:
     parser.add_argument("dataset", type=Path, help="checkout of wichtounet/sudoku_dataset")
     parser.add_argument("mnist", type=Path, help="folder with the two MNIST training files")
     parser.add_argument("typefaces", type=Path, help="folder with the fonts in typefaces.txt")
-    parser.add_argument("names",type=Path, help="file with one training image name per line")
+    parser.add_argument("scans", type=Path, help="folder with the train split of Sudoku Image Recognition")
+    parser.add_argument("names", type=Path, help="file with one training image name per line")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--output", type=Path, default=ROOT / "api/sudoku/digits.onnx")
     args = parser.parse_args()
@@ -236,12 +245,17 @@ def main() -> None:
     cells, digits, handwritten = load_grids(
         args.dataset, [Path(name).stem for name in args.names.read_text().split()],
     )
-    print(f"{len(cells)} training grids", flush=True)
+    scans = load_scans(args.scans)[:2]
+    print(f"{len(cells)} training grids, {len(scans[0])} scans", flush=True)
 
-    keep = readable(fit(cells, digits, handwritten, mnist, typeset, 3), cells, digits)
-    print(f"{(~keep).sum()} unreadable grids dropped", flush=True)
+    draft = fit(cells, digits, handwritten, mnist, typeset, scans, 3)
+    keep = readable(draft, cells, digits, 0.8)
+    # Lower, because notes are hard to read for a model that has only just started to learn
+    keep_scans = readable(draft, *scans, 0.6)
+    print(f"{(~keep).sum()} unreadable grids and {(~keep_scans).sum()} scans dropped", flush=True)
 
-    net = fit(cells[keep], digits[keep], handwritten[keep], mnist, typeset, args.epochs)
+    scans = scans[0][keep_scans], scans[1][keep_scans]
+    net = fit(cells[keep], digits[keep], handwritten[keep], mnist, typeset, scans, args.epochs)
     torch.onnx.export(
         net, torch.zeros(1, 1, CELL_SIZE, CELL_SIZE), str(args.output),
         input_names=["cells"], output_names=["scores"],

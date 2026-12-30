@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 from api.sudoku.grid import find_grids, straighten  # noqa: E402
 from api.sudoku.reader import cut_cells, standardize  # noqa: E402
+from training.scans import load_scans  # noqa: E402
 from training.typefaces import load_fonts  # noqa: E402
 
 PUZZLE = np.array([int(digit) for digit in (
@@ -85,6 +86,20 @@ def report(title: str, net: cv2.dnn.Net, puzzles) -> None:
     )
 
 
+def report_scans(net: cv2.dnn.Net, folder: Path) -> None:
+    cells, digits, notes = load_scans(folder)
+    net.setInput(standardize(cells.reshape(-1, *cells.shape[2:]))[:, None])
+    wrong = net.forward()[:, :10].argmax(1).reshape(digits.shape) != digits
+    empty = (digits == 0) & ~notes
+    perfect = ~wrong.any(1)
+    print(
+        f"scans: {perfect.sum()}/{len(cells)} grids without a mistake, "
+        f"digits misread {_share(list(wrong[digits > 0]))}, "
+        f"notes taken for a digit {_share(list(wrong[notes]))}, "
+        f"empty cells taken for a digit {_share(list(wrong[empty]))}"
+    )
+
+
 def _share(errors: list) -> str:
     return f"{sum(errors)}/{len(errors)} ({np.mean(errors):.2%})" if errors else "none"
 
@@ -93,7 +108,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, help="checkout of wichtounet/sudoku_dataset")
     parser.add_argument("typefaces", type=Path, help="folder with the fonts in typefaces-held-out.txt")
-    parser.add_argument("names", type=Path, help="file with one test image name per line")
+    parser.add_argument("scans", type=Path, help="folder with the test split of Sudoku Image Recognition")
+    parser.add_argument("names",type=Path, help="file with one test image name per line")
     parser.add_argument("--model", type=Path, default=ROOT / "api/sudoku/digits.onnx")
     args = parser.parse_args()
 
@@ -102,6 +118,7 @@ def main() -> None:
     report("printed photos", net, photos(args.dataset, names, "images"))
     report("filled in photos", net, photos(args.dataset, names, "mixed"))
     report("screenshots", net, screenshots(args.typefaces))
+    report_scans(net, args.scans)
 
 
 if __name__ == "__main__":

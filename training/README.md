@@ -4,7 +4,7 @@
 
 ## Train it again
 
-Run this from the repository root. It takes about 30 minutes on a laptop.
+Run this from the repository root. It takes about 40 minutes on a laptop.
 
 ```bash
 git clone --depth 1 https://github.com/wichtounet/sudoku_dataset /tmp/sudoku_dataset
@@ -22,12 +22,17 @@ for list in typefaces typefaces-held-out; do
   done < training/$list.txt
 done
 
+docker run --rm -v /tmp:/data python:3.12-slim sh -c "
+  pip install huggingface_hub &&
+  hf download Lexski/sudoku-image-recognition --repo-type dataset \
+    --revision 733559bafd65b5bdb953e07e5c7e06df0b03008d --local-dir /data/scans"
+
 docker run --rm -v "$PWD:/repo" -v /tmp:/data:ro -w /repo python:3.12-slim sh -c "
   pip install -r api/requirements.txt &&
   pip install -r training/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu &&
-  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/sudoku_dataset/datasets/v2_test.desc &&
-  python training/train.py /data/sudoku_dataset /data/mnist /data/typefaces /data/sudoku_dataset/datasets/v2_train.desc &&
-  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/sudoku_dataset/datasets/v2_test.desc"
+  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/scans/data/test /data/sudoku_dataset/datasets/v2_test.desc &&
+  python training/train.py /data/sudoku_dataset /data/mnist /data/typefaces /data/scans/data/train /data/sudoku_dataset/datasets/v2_train.desc &&
+  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/scans/data/test /data/sudoku_dataset/datasets/v2_test.desc"
 
 make test-api
 ```
@@ -37,6 +42,7 @@ make test-api
 ## Data
 
 - [Sudoku Dataset](https://github.com/wichtounet/sudoku_dataset) by Baptiste Wicht and Jean Hennebert, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Only its 160 training photos are used, so the 40 test photos and the ones in `mixed_natural` and `mixed_incomplete` stay available for measuring.
+- [Sudoku Image Recognition](https://huggingface.co/datasets/Lexski/sudoku-image-recognition), 1400 labeled screenshots and photos, most of them with pencil notes. A cell with only notes counts as empty. The labels do not tell print from handwriting, so these images only teach the digits. Tune on the `val` split and keep `test` for the final measurement. The dataset is marked CC0, but the images seem to come from many people, so do not copy any into this repository.
 - [MNIST](https://ossci-datasets.s3.amazonaws.com/mnist/) by Yann LeCun, Corinna Cortes and Christopher Burges.
 - The typefaces in `typefaces.txt`, from [Google Fonts](https://github.com/google/fonts). Those in `typefaces-held-out.txt` are only for measuring, and their close relatives (such as Fira Code for Fira Sans) are in neither list.
 - A 1 with a long upstroke and a 7 with a bar are drawn by the script, because MNIST has few of them.
