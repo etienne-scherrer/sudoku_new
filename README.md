@@ -17,6 +17,7 @@ Live at **[sudoku.etienne-scherrer.ch](https://sudoku.etienne-scherrer.ch)**
 ```
 api/
 ├── main.py                   ← FastAPI app + routes
+├── reporting.py              ← error reports to GlitchTip
 ├── requirements.txt
 ├── sudoku/                   ← Board, Solver, Generator, Importer, hints
 └── tests/
@@ -75,5 +76,6 @@ The server needs a checkout of this repository, and GitHub these values:
 | `SERVER_HOST` | secret | address of the server |
 | `DEPLOY_PATH` | secret | path of the checkout on the server |
 | `SERVER_USER` | variable | login on the server |
+| `SENTRY_DSN` | variable | GlitchTip project that receives error reports, public by design. Without it nothing is reported |
 
 The workflow connects only to a server with the host key written in `deploy.yml`.

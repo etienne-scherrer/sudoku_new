@@ -1,11 +1,16 @@
+import os
 from fastapi import FastAPI, File, UploadFile
 from pydantic import BaseModel, Field
 from typing import Annotated, Literal
+from .reporting import start_reporting
 from .sudoku.board import Board
 from .sudoku.solver import Solver
 from .sudoku.generator import Generator
 from .sudoku.hints import find_hint
 from .sudoku.importer import Importer, SudokuImportError
+
+# Before the app: the SDK only sees routes that are created after it started.
+start_reporting(dsn=os.environ.get("SENTRY_DSN"), release=os.environ.get("SENTRY_RELEASE"))
 
 app = FastAPI()
 

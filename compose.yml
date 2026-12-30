@@ -5,6 +5,9 @@ services:
     build:
       context: .
       dockerfile: .docker/nginx/Dockerfile
+      args:
+        VITE_SENTRY_DSN: ${SENTRY_DSN:-}
+        VITE_SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     container_name: sudoku_frontend
     restart: unless-stopped
     deploy:
@@ -29,6 +32,9 @@ services:
       context: .
       dockerfile: .docker/python/Dockerfile
     container_name: sudoku_backend
+    environment:
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     restart: unless-stopped
     deploy:
       resources:
