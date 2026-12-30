@@ -27,9 +27,13 @@ def read_labels(path: Path) -> np.ndarray:
     return np.array([r for r in rows if len(r) == 9 and all(v.isdigit() for v in r)], int).ravel()
 
 
-def cut_photo(gray: np.ndarray) -> np.ndarray | None:
-    grids = find_grids(gray, limit=1)
-    return cut_cells(straighten(gray, grids[0])) if grids else None
+def cut_photo(gray: np.ndarray) -> list[np.ndarray]:
+    """Cut out the cells once for each way that the photo may be turned."""
+    return [
+        cut_cells(np.rot90(straighten(gray, corners), quarter_turns).copy())
+        for corners in find_grids(gray, limit=1)
+        for quarter_turns in range(4)
+    ]
 
 
 def photos(dataset: Path, names: list[str], folder: str):
@@ -37,9 +41,8 @@ def photos(dataset: Path, names: list[str], folder: str):
         photo = dataset / folder / f"{name}.jpg"
         printed = read_labels((dataset / "images" / f"{name}.dat"))
         values = read_labels(photo.with_suffix(".dat"))
-        cells = cut_photo(cv2.imread(str(photo), cv2.IMREAD_GRAYSCALE))
-        if cells is not None:
-            yield cells, values, (values > 0) & (printed == 0)
+        rotations = cut_photo(cv2.imread(str(photo), cv2.IMREAD_GRAYSCALE))
+        yield rotations, values, (values > 0) & (printed == 0)
 
 
 def screenshots(folder: Path):
@@ -64,24 +67,33 @@ def draw_puzzle(font) -> np.ndarray:
     return np.array(image)
 
 
+def _scores(net: cv2.dnn.Net, cells: np.ndarray) -> np.ndarray:
+    net.setInput(standardize(cells)[:, None])
+    return net.forward().copy()
+
+
+def _confidence(scores: np.ndarray) -> float:
+    exponentials = np.exp(scores[:, :10] - scores[:, :10].max(1, keepdims=True))
+    return float((exponentials.max(1) / exponentials.sum(1)).mean())
+
+
 def report(title: str, net: cv2.dnn.Net, puzzles) -> None:
-    grids = skipped = 0
+    grids = not_found = 0
     wrong_values, printed_as_pen, pen_as_printed = [], [], []
-    for cells, values, handwritten in puzzles:
-        net.setInput(standardize(cells)[:, None])
-        scores = net.forward()
-        right = scores[:, :10].argmax(1) == values
-        # A photo that lies sideways or was cut out wrongly says nothing about the digits
-        if right.mean() < 0.7:
-            skipped += 1
+    for rotations, values, handwritten in puzzles:
+        if not rotations:
+            not_found += 1
             continue
         grids += 1
+        # Like the app, which turns a photo by the model's confidence and never sees the labels
+        scores = max((_scores(net, cells) for cells in rotations), key=_confidence)
+        right = scores[:, :10].argmax(1) == values
         pen = scores[:, 11] > scores[:, 10]
         wrong_values += list(~right)
         printed_as_pen += list(pen[(values > 0) & ~handwritten])
         pen_as_printed += list(~pen[handwritten])
     print(
-        f"{title}: {grids} grids, {skipped} skipped, misread {_share(wrong_values)}, "
+        f"{title}: {grids} grids, {not_found} not found, misread {_share(wrong_values)}, "
         f"printed taken for pen {_share(printed_as_pen)}, pen taken for printed {_share(pen_as_printed)}"
     )
 
