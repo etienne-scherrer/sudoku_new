@@ -54,7 +54,7 @@ def straighten(gray: np.ndarray, corners: np.ndarray) -> np.ndarray:
     square = cut_out(gray, corners)
     # The ground covers most of the square. It is compared with the other tones and not
     # with a fixed brightness, because a dim photo is as dark as a dark mode.
-    darkest, ground, lightest = np.percentile(square, (2, 50, 98))
+    darkest, ground, lightest = _percentiles(square, 2, 50, 98)
     return 255 - square if ground < (darkest + lightest) / 2 else square
 
 
@@ -141,4 +141,10 @@ def _grid_score(gray: np.ndarray, corners: np.ndarray) -> float:
     # The third weakest line, so that one faint or cropped edge is forgiven
     weakest = np.sort(strengths)[2]
     area = cv2.contourArea(corners) / gray.size
-    return float(weakest / (np.median(lines) + 4) * area ** 0.15)
+    return float(weakest / (_percentiles(lines, 50)[0] + 4) * area ** 0.15)
+
+
+def _percentiles(image: np.ndarray, *shares: float) -> list[int]:
+    # Every candidate needs these, and counting the 256 tones is far faster than np.percentile
+    counts = np.bincount(image.ravel(), minlength=256).cumsum()
+    return [int(np.searchsorted(counts, share / 100 * image.size)) for share in shares]

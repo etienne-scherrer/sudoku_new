@@ -207,6 +207,24 @@ def test_returns_the_photo_in_color():
     assert blue > red + 50
 
 
+def test_stops_turning_a_puzzle_with_a_mistake_once_it_is_upright(monkeypatch):
+    readings = []
+
+    def count_and_read(grid):
+        readings.append(read_cells(grid))
+        return readings[-1]
+
+    monkeypatch.setattr("api.sudoku.importer.read_cells", count_and_read)
+    image = screenshot(notes=())
+    draw_text(image, "5", (60 + 8 * CELL + 18, 60 + 43), 1.2, 2)  # the first row has a 5 already
+
+    grid = scan_image(np.rot90(image, 3).copy())
+
+    assert values(grid) == ["005007635", *SCREENSHOT[1:]]
+    # Two turns to find the right one, then one reading for each of the other seven candidates
+    assert len(readings) <= 9
+
+
 def test_reads_a_dim_photo_as_dark_on_light():
     dim = (screenshot() * 0.3).astype(np.uint8)
 

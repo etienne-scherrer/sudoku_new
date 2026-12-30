@@ -18,6 +18,11 @@ MIN_DIGITS = 17
 MIN_MEAN_CONFIDENCE = 0.8
 # Above this, a reading that follows the rules of sudoku ends the search
 SURE_CONFIDENCE = 0.95
+# When the rotation of the photo counts as known. Each reading takes most of a tenth
+# of a second, so trying all rotations of all candidates would take several seconds.
+UPRIGHT_SCORE = 0.9
+LIKELY_SCORE = 0.8
+CLEAR_LEAD = 0.1
 
 # The digit model breaks when two threads use it, and a decoded photo can take a lot of memory.
 _ONE_PHOTO_AT_A_TIME = Lock()
@@ -79,25 +84,39 @@ class Importer:
         return image
 
     def _read_best_grid(self, gray: np.ndarray) -> _Found | None:
-        """Read the candidates in all four rotations and keep the most plausible reading."""
+        """Read the candidates in every likely rotation and keep the most plausible reading."""
         best, best_score = None, -np.inf
+        rotations = range(4)
         for corners in find_grids(gray):
             grid = straighten(gray, corners)
-            for quarter_turns in range(4):
+            scores = {}
+            for quarter_turns in rotations:
                 readings = read_cells(np.rot90(grid, quarter_turns).copy())
+                if sum(reading.value != 0 for reading in readings) < MIN_DIGITS:
+                    continue
                 confidence = float(np.mean([reading.confidence for reading in readings]))
-                digits = sum(reading.value != 0 for reading in readings)
-                if digits < MIN_DIGITS or confidence <= MIN_MEAN_CONFIDENCE:
+                repeated = _count_repeated(readings)
+                # A wrongly cut or rotated grid breaks the rules far more often than a person does
+                score = scores[quarter_turns] = confidence - repeated / 81
+                if confidence <= MIN_MEAN_CONFIDENCE:
                     continue
                 found = _Found(readings, corners, quarter_turns)
-                repeated = _count_repeated(readings)
                 if confidence >= SURE_CONFIDENCE and not repeated:
                     return found
-                # A wrongly cut or rotated grid breaks the rules far more often than a person does
-                score = confidence - repeated / 81
                 if score > best_score:
                     best, best_score = found, score
+                if score >= UPRIGHT_SCORE:
+                    break
+            # All candidates come from the same photo, so they share one rotation
+            if len(rotations) > 1 and _is_upright(scores):
+                rotations = [max(scores, key=scores.get)]
         return best
+
+
+def _is_upright(scores: dict[int, float]) -> bool:
+    """Tell whether the best rotation is clear enough to skip the others from now on."""
+    first, second = sorted([-np.inf, -np.inf, *scores.values()], reverse=True)[:2]
+    return first >= UPRIGHT_SCORE or (first >= LIKELY_SCORE and first - second >= CLEAR_LEAD)
 
 
 def _count_repeated(readings: list[Reading]) -> int:
