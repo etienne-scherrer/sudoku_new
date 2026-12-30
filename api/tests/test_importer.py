@@ -4,6 +4,8 @@ import cv2
 import numpy as np
 import pytest
 
+from api.sudoku.board import Board
+from api.sudoku.hints import find_hint
 from api.sudoku.importer import Importer, SudokuImportError
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -20,6 +22,17 @@ PRINTED = {
         "050010000",
         "000000700",
         "100420006",
+    ],
+    "thin-typeface.png": [
+        "005007630",
+        "609040000",
+        "200018095",
+        "104000000",
+        "028000910",
+        "000000708",
+        "760830009",
+        "000090306",
+        "043700800",
     ],
     "newspaper-framed.png": [
         "039100000",
@@ -97,6 +110,26 @@ def test_tells_pen_from_print():
         if grid[r][c]["value"] and not grid[r][c]["readOnly"]
     }
     assert len(editable ^ PEN) <= 1
+
+
+def test_scan_of_a_thin_typeface_leads_to_a_hint():
+    grid = scan("thin-typeface.png")
+
+    assert find_hint(Board.from_array(grid))["kind"] == "step"
+
+
+def test_asks_to_check_digits_that_only_the_puzzle_shows_to_be_printed(monkeypatch):
+    thin = scan("thin-typeface.png")
+    monkeypatch.setattr("api.sudoku.importer.recover_printed", lambda readings: set())
+    as_read = scan("thin-typeface.png")
+
+    recovered = [
+        thin[r][c]
+        for r in range(9) for c in range(9)
+        if thin[r][c]["readOnly"] and not as_read[r][c]["readOnly"]
+    ]
+    assert recovered
+    assert all(cell["uncertain"] for cell in recovered)
 
 
 def test_leaves_empty_cells_editable():

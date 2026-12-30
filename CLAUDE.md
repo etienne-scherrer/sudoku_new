@@ -39,7 +39,7 @@ compose.override.yml   gitignored — required locally to expose port 8080
 
 ## Gotchas
 
-- **Photo import**: `grid.py` finds the grid, `reader.py` reads the cells with `digits.onnx`, `importer.py` picks the best grid and rotation. A change to `cut_cells` or `standardize` in `reader.py` needs a new training run, because the model was trained on their output.
+- **Photo import**: `grid.py` finds the grid, `reader.py` reads the cells with `digits.onnx`, `importer.py` picks the best grid and rotation. `printed.py` corrects printed digits that the model took for handwriting, which it often does with ordinary typefaces. A change to `cut_cells` or `standardize` in `reader.py` needs a new training run, because the model was trained on their output.
 - **`readOnly` in a scanned grid** means the digit is printed. After the review the frontend locks those cells. `hints.py` solves the puzzle from the `readOnly` digits alone and checks all others against that solution.
 - **The API is public**, without a login. nginx limits the requests per visitor (`.docker/nginx/default.conf`), and `compose.yml` caps what the backend can take from the shared server.
 - **`compose.override.yml`** is gitignored and required locally. See README for template.

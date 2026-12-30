@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from .grid import find_grids, straighten
+from .printed import recover_printed
 from .reader import Reading, read_cells
 
 UNCERTAIN_BELOW = 0.8
@@ -33,13 +34,14 @@ class Importer:
                 "No sudoku grid detected in this image. Try a clearer photo or screenshot."
             )
 
+        recovered = recover_printed(readings)
         cells = [
             {
                 "value": reading.value,
-                "readOnly": reading.value != 0 and not reading.handwritten,
-                "uncertain": reading.confidence < UNCERTAIN_BELOW,
+                "readOnly": reading.value != 0 and (not reading.handwritten or cell in recovered),
+                "uncertain": reading.confidence < UNCERTAIN_BELOW or cell in recovered,
             }
-            for reading in readings
+            for cell, reading in enumerate(readings)
         ]
         return [cells[start: start + 9] for start in range(0, 81, 9)]
 

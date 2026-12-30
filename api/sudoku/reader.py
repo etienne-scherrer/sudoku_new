@@ -18,8 +18,12 @@ _MODEL = Path(__file__).parent / "digits.onnx"
 
 class Reading(NamedTuple):
     value: int  # 0 = empty
-    handwritten: bool
-    confidence: float
+    handwriting: float  # 0 = surely printed, 1 = surely handwritten
+    confidence: float  # in the value, not in the handwriting
+
+    @property
+    def handwritten(self) -> bool:
+        return self.value != 0 and self.handwriting > 0.5
 
 
 def read_cells(grid: np.ndarray) -> list[Reading]:
@@ -29,9 +33,9 @@ def read_cells(grid: np.ndarray) -> list[Reading]:
     net.setInput(standardize(cells)[:, None])
     scores = net.forward()
     digits = _softmax(scores[:, :10])
-    styles = scores[:, 10:]
+    styles = _softmax(scores[:, 10:])
     readings = [
-        Reading(int(digit.argmax()), bool(digit.argmax() and style[1] > style[0]), float(digit.max()))
+        Reading(int(digit.argmax()), float(style[1]), float(digit.max()))
         for digit, style in zip(digits, styles)
     ]
     return _clear_show_through(cells, readings)
@@ -45,7 +49,7 @@ def _clear_show_through(cells: np.ndarray, readings: list[Reading]) -> list[Read
         return readings
     faintest = MIN_INK * np.median(filled)
     return [
-        reading if strength >= faintest else Reading(0, False, 1.0)
+        reading if strength >= faintest else Reading(0, 0.0, 1.0)
         for strength, reading in zip(ink, readings)
     ]
 
