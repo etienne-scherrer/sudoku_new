@@ -108,9 +108,12 @@ class Importer:
                 continue
             grid = straighten(gray, corners)
             scores = {}
+            # With too few digits in any rotation, the cutout is hardly a sudoku and tells nothing about the photo
+            decides_rotation = len(rotations) > 1
             for quarter_turns in rotations:
                 readings = read_cells(np.rot90(grid, quarter_turns).copy())
                 if _has_too_few_digits(readings):
+                    decides_rotation = False
                     continue
                 confidence = _confidence(readings)
                 score = scores[quarter_turns] = _score(readings)
@@ -124,7 +127,7 @@ class Importer:
                 if score >= UPRIGHT_SCORE:
                     break
             # All candidates come from the same photo, so they share one rotation
-            if len(rotations) > 1 and _is_upright(scores):
+            if decides_rotation and _is_upright(scores):
                 rotations = [max(scores, key=scores.get)]
         aligned = best and self._align(gray, best)
         # Digits that vanish with a better cutout were none

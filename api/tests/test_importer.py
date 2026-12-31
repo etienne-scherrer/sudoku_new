@@ -226,6 +226,18 @@ def test_stops_turning_a_puzzle_with_a_mistake_once_it_is_upright(monkeypatch):
     assert len(readings) <= 10
 
 
+def test_a_cutout_that_is_hardly_a_sudoku_does_not_decide_the_rotation(monkeypatch):
+    # Upside down it has just enough digits, and in two rotations it has too few to count
+    readings = [partly_read(16, 0.89), partly_read(16, 0.85), partly_read(17, 0.85), partly_read(17, 0.7)]
+    monkeypatch.setattr(
+        "api.sudoku.importer.read_cells", lambda grid: readings.pop(0) if readings else read_cells(grid),
+    )
+    corners = np.array([(60, 60), (60 + 9 * CELL, 60), (60 + 9 * CELL, 60 + 9 * CELL), (60, 60 + 9 * CELL)], np.float32)
+    monkeypatch.setattr("api.sudoku.importer.find_grids", lambda gray: [corners, corners])
+
+    assert values(scan_image(screenshot())) == SCREENSHOT
+
+
 def test_reads_the_grid_between_the_given_corners():
     other = screenshot(notes=())
     draw_text(other, "4", (60 + 18, 60 + 43), 1.2, 2)
@@ -263,13 +275,13 @@ def test_reads_a_grid_that_shares_its_frame_with_a_toolbar():
     assert values(scan_image(image)) == SCREENSHOT
 
 
-def test_a_full_grid_beats_a_clearer_cutout_with_few_digits():
+def partly_read(digits, confidence):
     solution = [(row * 3 + row // 3 + column) % 9 + 1 for row in range(9) for column in range(9)]
+    return [Reading(value if cell < digits else 0, 0.0, confidence) for cell, value in enumerate(solution)]
 
-    def reading(digits, confidence):
-        return [Reading(value if cell < digits else 0, 0.0, confidence) for cell, value in enumerate(solution)]
 
-    assert plausibility(reading(digits=50, confidence=0.85)) > plausibility(reading(digits=18, confidence=0.9))
+def test_a_full_grid_beats_a_clearer_cutout_with_few_digits():
+    assert plausibility(partly_read(50, confidence=0.85)) > plausibility(partly_read(18, confidence=0.9))
 
 
 def test_tells_where_it_found_the_grid():
