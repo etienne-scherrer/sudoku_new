@@ -127,11 +127,11 @@ def draw_empty_cell() -> np.ndarray:
     return cv2.resize(cell, (CELL_SIZE, CELL_SIZE), interpolation=cv2.INTER_AREA)
 
 
-def paste_digit(cell: np.ndarray, digit: np.ndarray, tilt: float) -> np.ndarray:
+def paste_digit(cell: np.ndarray, digit: np.ndarray, tilt: float, smallest: int = 22) -> np.ndarray:
     if rng.random() < 0.5:
         # As coarse as MNIST, so that sharpness does not give a printed digit away
         digit = cv2.resize(digit, (28, 28), interpolation=cv2.INTER_AREA)
-    size = int(rng.integers(22, 36))
+    size = int(rng.integers(smallest, 36))
     shrinks = size < len(digit)
     ink = cv2.resize(digit, (size, size), interpolation=cv2.INTER_AREA if shrinks else cv2.INTER_LINEAR)
     rotation = cv2.getRotationMatrix2D((size / 2, size / 2), rng.uniform(-tilt, tilt), 1)
@@ -176,7 +176,8 @@ def batches(cells, digits, handwritten, mnist, typeset, scans):
             else:
                 i = rng.integers(len(mnist[0]))
                 ink, digit = mnist[0][i], int(mnist[1][i])
-            x.append(paste_digit(background(), ink, tilt=12))
+            # Some people write small, and the scans teach that small digits are notes
+            x.append(paste_digit(background(), ink, tilt=12, smallest=14))
             y.append(digit)
             h.append(1)
 
