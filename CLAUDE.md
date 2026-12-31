@@ -37,6 +37,21 @@ compose.yml
 compose.override.yml   gitignored — required locally to expose port 8080
 ```
 
+## Design tokens
+
+Chosen by Etienne on 2026-12-31. Use only these values, through the names in `src/main.css`. Printed digits are set in Archivo and handwritten ones in Kalam, so that a player sees which is which.
+
+```json
+{
+  "colors": {
+    "paper": "#f3f5f4", "sheet": "#ffffff", "ink": "#20242a", "ink-soft": "#5d656e", "line": "#aab0b6",
+    "pen": "#243b8f", "pen-dark": "#1a2c6e", "pen-tint": "#dfe4ea", "pen-faint": "#edf0f4",
+    "marker": "#ffec80", "marker-light": "#fff7c9", "red-pen": "#c4281c", "red-tint": "#fbe3e0"
+  },
+  "fonts": ["Archivo Variable", "Kalam"]
+}
+```
+
 ## Gotchas
 
 - **Photo import**: `grid.py` finds the grid, `reader.py` reads the cells with `digits.onnx`, `importer.py` picks the best grid and rotation. `printed.py` corrects printed digits that the model took for handwriting, and `doubts.py` picks the cells that the review highlights. With `corners` in the request, the grid is read from there instead of searched for. A change to `cut_cells` or `standardize` in `reader.py` needs a new training run, because the model was trained on their output.

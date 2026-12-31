@@ -1,31 +1,16 @@
 import React from 'react';
 
-function HintPanel({ view, onNext, onFill, onReview, onClose }) {
+function HintPanel({ lines, onClose }) {
   return (
-    <div>
+    <div className="note">
       <div role="status">
-        {view.lines.map((line, i) => <p key={i} className="side-text">{line}</p>)}
+        {lines.map((line, i) => <p key={i} className="note-text">{line}</p>)}
       </div>
-      <div className="button-container">
-        <button type="button" className="btn btn-generate" onClick={onClose}>
+      {onClose && (
+        <button type="button" className="link" onClick={onClose}>
           Close
         </button>
-        {view.next && (
-          <button type="button" className="btn btn-solve" onClick={onNext}>
-            {view.next}
-          </button>
-        )}
-        {view.fill && (
-          <button type="button" className="btn btn-solve" onClick={onFill}>
-            Fill it in
-          </button>
-        )}
-        {view.review && (
-          <button type="button" className="btn btn-solve" onClick={onReview}>
-            Check the scan
-          </button>
-        )}
-      </div>
+      )}
     </div>
   );
 }

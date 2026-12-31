@@ -94,9 +94,17 @@ test('only the wrong digit is red, not the correct ones it conflicts with', asyn
   expect(marked('conflict')).toEqual([[0, 1]]);
 });
 
-test('a misread printed digit leads back to the scan review, where it can be corrected', async () => {
+test.each([
+  ['the scan review', 'data:image/jpeg;base64,cGhvdG8=', 'Check the scan'],
+  ['entering by hand', null, 'Check the digits'],
+])('a wrong printed digit leads back to %s, where it can be corrected', async (_, photo, label) => {
+  if (photo) {
+    cleanup();
+    localStorage.setItem('sudokuPhoto', photo);
+    render(<SudokuGrid />);
+  }
   await askForHint({ kind: 'misread' });
-  fireEvent.click(button('Check the scan'));
+  fireEvent.click(button(label));
 
   fireEvent.change(cell(1, 1), { target: { value: '6' } });
   expect(cell(1, 1).value).toBe('6');

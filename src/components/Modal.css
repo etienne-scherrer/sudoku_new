@@ -1,7 +1,7 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(32, 36, 42, 0.5);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -9,26 +9,23 @@
 }
 
 .modal {
-  background: white;
-  border-radius: 10px;
   box-sizing: border-box;
   padding: 24px;
   width: 388px;
   max-width: calc(100vw - 32px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  background: var(--sheet);
+  border: 3px solid var(--ink);
 }
 
 .modal-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #1e293b;
-  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 800;
+  margin: 0 0 12px;
 }
 
 .modal-preview {
   position: relative;
-  background: #f1f5f9;
-  border-radius: 6px;
+  background: var(--paper);
   overflow: hidden;
   aspect-ratio: 1;
   display: flex;
@@ -55,9 +52,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.9rem;
-  color: #475569;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 /* Precise placing needs a large photo */
@@ -80,7 +76,6 @@
   display: block;
   max-width: 100%;
   max-height: 60vh;
-  border-radius: 6px;
   user-select: none;
 }
 
@@ -93,8 +88,8 @@
 }
 
 .corner-area polygon {
-  fill: rgba(37, 99, 235, 0.12);
-  stroke: #2563eb;
+  fill: rgba(36, 59, 143, 0.12);
+  stroke: var(--pen);
   stroke-width: 2px;
 }
 
@@ -105,10 +100,10 @@
   height: 44px;
   margin: -22px 0 0 -22px;
   padding: 0;
-  border: 3px solid #2563eb;
+  border: 3px solid var(--pen);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.25);
-  box-shadow: 0 0 0 1px white;
+  box-shadow: 0 0 0 1px var(--sheet);
   cursor: grab;
   touch-action: none;
 }
@@ -118,14 +113,14 @@
 }
 
 .modal-text {
-  font-size: 0.875rem;
-  color: #475569;
+  font-size: 16px;
+  line-height: 1.4;
   margin: 0 0 12px;
 }
 
 .modal-filename {
-  font-size: 0.85rem;
-  color: #64748b;
+  font-size: 14px;
+  color: var(--ink-soft);
   margin: 0 0 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -133,8 +128,9 @@
 }
 
 .modal-error {
-  font-size: 0.875rem;
-  color: #dc2626;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--red-pen);
   margin: 0 0 12px;
 }
 

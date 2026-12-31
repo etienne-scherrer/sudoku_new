@@ -45,10 +45,10 @@ function ImportModal({ file, corners, onCornersChange, onConfirm, onCancel, load
         )}
 
         <div className="modal-actions">
-          <button onClick={onCancel} disabled={loading} className="btn btn-generate">
+          <button onClick={onCancel} disabled={loading} className="btn btn-soft">
             Cancel
           </button>
-          <button onClick={onConfirm} disabled={loading} className="btn btn-solve">
+          <button onClick={onConfirm} disabled={loading} className="btn btn-main">
             {error ? 'Try again' : 'Import'}
           </button>
         </div>

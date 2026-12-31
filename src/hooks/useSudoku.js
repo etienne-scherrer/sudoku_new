@@ -36,8 +36,10 @@ export function computeConflicts(grid) {
 
 const initialGrid = () =>
   Array.from({ length: 9 }, () =>
-    Array.from({ length: 9 }, () => ({ value: '', readOnly: false, uncertain: false }))
+    Array.from({ length: 9 }, () => ({ value: '', readOnly: false, uncertain: false, notes: [] }))
   );
+
+const isEmpty = grid => grid.every(row => row.every(cell => cell.value === ''));
 
 // The API sends numbers (0 = empty) while typed input is a string. Cells always
 // hold strings so that conflict and same-value comparisons work.
@@ -47,6 +49,7 @@ export function normalizeGrid(data) {
       value: cell.value ? String(cell.value) : '',
       readOnly: Boolean(cell.readOnly),
       uncertain: Boolean(cell.uncertain),
+      notes: cell.notes ?? [],
     }))
   );
 }
@@ -65,13 +68,33 @@ export default function useSudoku() {
   // Kept after the review, because a hint can send the player back to it
   const [photo, setPhoto] = useState(() => localStorage.getItem('sudokuPhoto'));
 
+  // The player types in the printed digits of a puzzle
+  const [entering, setEntering] = useState(
+    () => localStorage.getItem('sudokuEntering') === 'true'
+  );
+
+  // What undo goes back to, the latest last. A review starts and ends with none.
+  const [past, setPast] = useState([]);
+
+  const remember = () => setPast([...past, { grid, photo, entering }]);
+
+  const undo = () => {
+    const last = past.at(-1);
+    if (!last) return;
+    setGrid(last.grid);
+    setPhoto(last.photo);
+    setEntering(last.entering);
+    setPast(past.slice(0, -1));
+    setVictoryDismissed(false);
+  };
+
   const [hintState, setHintState] = useState(null);
   // A hint is only true for the grid it was asked for, so any edit closes it.
   const hint = hintState?.grid === grid ? hintState : null;
 
   const conflicts = computeConflicts(grid);
   const allFilled = grid.every(row => row.every(cell => cell.value !== ''));
-  const isComplete = allFilled && conflicts.size === 0 && !victoryDismissed && !reviewing;
+  const isComplete = allFilled && conflicts.size === 0 && !victoryDismissed && !reviewing && !entering;
   const isModalOpen = loading || !!error || isComplete;
 
   useEffect(() => {
@@ -93,6 +116,10 @@ export default function useSudoku() {
   }, [reviewing]);
 
   useEffect(() => {
+    localStorage.setItem('sudokuEntering', String(entering));
+  }, [entering]);
+
+  useEffect(() => {
     if (photo) localStorage.setItem('sudokuPhoto', photo);
     else localStorage.removeItem('sudokuPhoto');
   }, [photo]);
@@ -104,8 +131,11 @@ export default function useSudoku() {
       const response = await fetch('/api/puzzle');
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const data = await response.json();
+      // There is nothing to go back to before the very first puzzle
+      if (!isEmpty(grid)) remember();
       setGrid(normalizeGrid(data));
       setPhoto(null);
+      setEntering(false);
       setError('');
     } catch {
       setError('Failed to load the grid. Please try again.');
@@ -128,6 +158,7 @@ export default function useSudoku() {
       if (data.error) {
         setError(data.error);
       } else {
+        remember();
         setGrid(normalizeGrid(data.result));
         setError('');
       }
@@ -187,6 +218,8 @@ export default function useSudoku() {
       }
       setGrid(normalizeGrid(data.grid));
       setPhoto(data.photo);
+      setPast([]);
+      setEntering(false);
       setReviewing(true);
       setVictoryDismissed(false);
       setImportError('');
@@ -200,17 +233,28 @@ export default function useSudoku() {
   }
 
   const clearGrid = () => {
+    remember();
     setGrid(g =>
       g.map(row =>
-        row.map(cell => ({ ...cell, value: cell.readOnly ? cell.value : '' }))
+        row.map(cell => ({ ...cell, value: cell.readOnly ? cell.value : '', notes: [] }))
       )
     );
     setVictoryDismissed(false);
   };
 
-  const isLocked = (rowIndex, colIndex) => grid[rowIndex][colIndex].readOnly && !reviewing;
+  const startEntering = () => {
+    remember();
+    setGrid(initialGrid());
+    setPhoto(null);
+    setEntering(true);
+    setVictoryDismissed(false);
+  };
+
+  const isLocked = (rowIndex, colIndex) =>
+    grid[rowIndex][colIndex].readOnly && !reviewing && !entering;
 
   const updateCell = (rowIndex, colIndex, change) => {
+    remember();
     setGrid(g =>
       g.map((row, r) =>
         row.map((cell, c) =>
@@ -222,19 +266,39 @@ export default function useSudoku() {
 
   const handleInputChange = (value, rowIndex, colIndex) => {
     if (isLocked(rowIndex, colIndex) || !/^[1-9]?$/.test(value)) return;
-    updateCell(rowIndex, colIndex, () => ({ value, uncertain: false }));
+    const cell = grid[rowIndex][colIndex];
+    if (cell.value === value && !cell.uncertain && !cell.notes.length) return;
+    updateCell(rowIndex, colIndex, () => ({
+      value,
+      uncertain: false,
+      notes: [],
+      // A digit that the player had filled in before stays theirs when they correct it
+      ...(entering && { readOnly: value !== '' && (cell.readOnly || cell.value === '') }),
+    }));
+  };
+
+  const toggleNote = (digit, rowIndex, colIndex) => {
+    const { value, readOnly, notes } = grid[rowIndex][colIndex];
+    if (value || readOnly || !/^[1-9]$/.test(digit)) return;
+    updateCell(rowIndex, colIndex, () => ({
+      notes: notes.includes(digit) ? notes.filter(note => note !== digit) : [...notes, digit],
+    }));
   };
 
   const togglePrinted = (rowIndex, colIndex) => {
     updateCell(rowIndex, colIndex, cell => ({ readOnly: !cell.readOnly, uncertain: false }));
   };
 
-  const startReview = () => {
+  // Back to where the printed digits came from
+  const correctPrinted = () => {
     closeHint();
-    setReviewing(true);
+    setPast([]);
+    if (photo) setReviewing(true);
+    else setEntering(true);
   };
 
-  const finishReview = () => {
+  const lockPrinted = () => {
+    setPast([]);
     setGrid(g =>
       g.map(row =>
         row.map(cell => ({
@@ -245,6 +309,7 @@ export default function useSudoku() {
       )
     );
     setReviewing(false);
+    setEntering(false);
   };
 
   const handleKeyDown = (e, rowIndex, colIndex) => {
@@ -333,12 +398,17 @@ export default function useSudoku() {
     importGrid,
     clearImportError,
     clearGrid,
+    undo,
+    canUndo: past.length > 0,
     reviewing,
     photo,
     isLocked,
     togglePrinted,
-    startReview,
-    finishReview,
+    entering,
+    startEntering,
+    toggleNote,
+    correctPrinted,
+    lockPrinted,
     hint,
     fetchHint,
     showMoreOfHint,

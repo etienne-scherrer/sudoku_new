@@ -9,7 +9,7 @@ function Modal({ isOpen, children, onClose }) {
       <div className="modal" onClick={e => e.stopPropagation()}>
         {children}
         <div className="modal-actions">
-          <button onClick={onClose} className="btn btn-solve">Close</button>
+          <button onClick={onClose} className="btn btn-main">Close</button>
         </div>
       </div>
     </div>

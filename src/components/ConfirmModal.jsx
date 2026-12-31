@@ -20,7 +20,7 @@ function ConfirmModal({ title, text, action, onConfirm, onCancel }) {
         <p id="confirm-text" className="modal-text">{text}</p>
         <div className="modal-actions">
           {/* Focused first, so that a hasty Enter destroys nothing */}
-          <button onClick={onCancel} className="btn btn-generate" autoFocus>Cancel</button>
+          <button onClick={onCancel} className="btn btn-soft" autoFocus>Cancel</button>
           <button onClick={onConfirm} className="btn btn-danger">{action}</button>
         </div>
       </div>

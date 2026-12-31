@@ -10,6 +10,8 @@ const PEERS = Array.from({ length: 81 }, (_, cell) => new Set(
 
 // Takes the 81 values of a grid, with 0 for an empty cell
 export function hasOneSolution(values) {
+  // It is proven that fewer than 17 digits never suffice, and a nearly empty grid is slow to search
+  if (values.filter(Boolean).length < 17) return false;
   const options = new Map();
   for (let cell = 0; cell < 81; cell++) {
     const taken = new Set([...PEERS[cell]].map(peer => values[peer]));

@@ -12,6 +12,7 @@ function SudokuBoard({ grid, conflicts, peers, sameValue, selectedCell, hint, is
                 <SudokuCell
                   key={colIndex}
                   value={cell.value}
+                  notes={cell.notes}
                   isPrinted={cell.readOnly}
                   isLocked={isLocked(rowIndex, colIndex)}
                   isUncertain={cell.uncertain}

@@ -1,12 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import useSudoku from './hooks/useSudoku';
 import SudokuBoard from './components/SudokuBoard';
+import Header from './components/Header';
 import NumberPad from './components/NumberPad';
-import Controls from './components/Controls';
 import ReviewControls from './components/ReviewControls';
 import ScanPhoto from './components/ScanPhoto';
 import HintPanel from './components/HintPanel';
-import MoreMenu from './components/MoreMenu';
 import { hintView } from './hintView';
 import { hasOneSolution } from './solutions';
 import Modal from './components/Modal';
@@ -15,12 +14,17 @@ import ConfirmModal from './components/ConfirmModal';
 
 const GENERATE = {
   title: 'Replace this puzzle?',
-  text: 'You lose this puzzle and every digit you filled in.',
+  text: 'The new one takes the place of this puzzle and of every digit you filled in.',
   action: 'Generate',
+};
+const ENTER = {
+  title: 'Start with an empty board?',
+  text: 'This removes the puzzle and every digit you filled in, so that you can type in another one.',
+  action: 'Empty the board',
 };
 const CLEAR = {
   title: 'Clear your digits?',
-  text: 'You lose every digit you filled in. The printed ones stay.',
+  text: 'This removes every digit and note you filled in. The printed digits stay.',
   action: 'Clear',
 };
 
@@ -65,12 +69,17 @@ function SudokuGrid() {
     importGrid,
     clearImportError,
     clearGrid,
+    undo,
+    canUndo,
     reviewing,
     photo,
     isLocked,
     togglePrinted,
-    startReview,
-    finishReview,
+    entering,
+    startEntering,
+    toggleNote,
+    correctPrinted,
+    lockPrinted,
     hint,
     fetchHint,
     showMoreOfHint,
@@ -86,6 +95,9 @@ function SudokuGrid() {
   const [lastImport, setLastImport] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
   const [confirming, setConfirming] = useState(null);
+  const [notesOn, setNotesOn] = useState(false);
+  const playing = !reviewing && !entering;
+  const noting = notesOn && playing;
   const { peers, sameValue } = useMemo(
     () => computeHighlights(grid, selectedCell),
     [grid, selectedCell]
@@ -93,11 +105,20 @@ function SudokuGrid() {
 
   const handleCellKeyDown = (e, row, col) => {
     if (e.key === 'Escape') { setSelectedCell(null); e.target.blur(); return; }
+    if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
+    // Left to the browser, the caret decides which of the two works, and notes stay
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      e.preventDefault();
+      handleInputChange('', row, col);
+      return;
+    }
     handleKeyDown(e, row, col);
   };
 
-  const handlePadInput = (value) =>
-    handleInputChange(value, selectedCell.row, selectedCell.col);
+  const handleInput = (value, row, col) =>
+    (noting && value ? toggleNote : handleInputChange)(value, row, col);
+
+  const handlePadInput = value => handleInput(value, selectedCell.row, selectedCell.col);
 
   // The selection's own highlights would hide those of the hint
   const handleHint = () => {
@@ -108,9 +129,22 @@ function SudokuGrid() {
   const view = hint && hintView(hint);
   const comparing = reviewing && Boolean(photo);
   const printedWorkOut = useMemo(
-    () => !reviewing || hasOneSolution(grid.flat().map(cell => (cell.readOnly ? Number(cell.value) : 0))),
-    [grid, reviewing]
+    () => playing || hasOneSolution(grid.flat().map(cell => (cell.readOnly ? Number(cell.value) : 0))),
+    [grid, playing]
   );
+
+  // The one button that always leads on from here
+  const mainAction = () => {
+    if (!playing) {
+      return { label: 'Done', run: lockPrinted, disabled: grid.flat().every(cell => !cell.value) };
+    }
+    if (!view) return { label: 'Hint', run: handleHint, disabled: loading };
+    if (view.review) return { label: photo ? 'Check the scan' : 'Check the digits', run: correctPrinted };
+    if (view.fill) return { label: 'Fill it in', run: fillHint };
+    if (view.next) return { label: view.next, run: showMoreOfHint };
+    return { label: 'Close', run: closeHint };
+  };
+  const hintLeadsOn = view && (view.review || view.fill || view.next);
 
   const openImport = (next) => {
     clearImportError();
@@ -136,7 +170,7 @@ function SudokuGrid() {
   };
 
   return (
-    <div>
+    <div className={`page${comparing ? ' comparing' : ''}`}>
       <ImportModal
         file={pendingImport?.file}
         corners={pendingImport?.corners}
@@ -158,21 +192,18 @@ function SudokuGrid() {
           onCancel={() => setConfirming(null)}
         />
       )}
-      <header className="game-header">
-        <h1>Sudoku Solver</h1>
-        {!view && !reviewing && (
-          <MoreMenu disabled={loading}>
-            <button className="more-item" onClick={() => setConfirming({ ...GENERATE, run: fetchGrid })}>
-              Generate
-            </button>
-            <button className="more-item" onClick={() => setConfirming({ ...CLEAR, run: clearGrid })}>
-              Clear
-            </button>
-          </MoreMenu>
-        )}
-      </header>
+      <Header
+        reviewing={reviewing}
+        entering={entering}
+        loading={loading}
+        onScan={file => openImport({ file, corners: null })}
+        onGenerate={() => setConfirming({ ...GENERATE, run: fetchGrid })}
+        onEnter={() => setConfirming({ ...ENTER, run: startEntering })}
+        onSolve={solveSudoku}
+        onClear={() => setConfirming({ ...CLEAR, run: clearGrid })}
+      />
       <div
-        className={`game${comparing ? ' comparing' : ''}`}
+        className="game"
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSelectedCell(null); }}
       >
         {comparing && <ScanPhoto photo={photo} grid={grid} selectedCell={selectedCell} />}
@@ -185,40 +216,43 @@ function SudokuGrid() {
           hint={view}
           isComplete={isComplete}
           isLocked={isLocked}
-          onInputChange={handleInputChange}
+          onInputChange={handleInput}
           onKeyDown={handleCellKeyDown}
           onCellFocus={setSelectedCell}
         />
         <div className="game-side">
-          <NumberPad
-            onInput={handlePadInput}
-            disabled={!selectedCell || isLocked(selectedCell.row, selectedCell.col)}
-          />
-          {view ? (
-            <HintPanel
-              view={view}
-              onNext={showMoreOfHint}
-              onFill={fillHint}
-              onReview={startReview}
-              onClose={closeHint}
-            />
-          ) : reviewing ? (
+          {view && <HintPanel lines={view.lines} onClose={hintLeadsOn ? closeHint : undefined} />}
+          {entering && (
+            <div className="note">
+              <div role="status">
+                <p className="note-text">Type in the printed digits of your puzzle.</p>
+                <p className="note-text">
+                  {printedWorkOut
+                    ? 'They lead to exactly one solution.'
+                    : 'They do not lead to exactly one solution yet.'}
+                </p>
+              </div>
+            </div>
+          )}
+          {reviewing && (
             <ReviewControls
               selected={selectedCell && grid[selectedCell.row][selectedCell.col]}
               uncertainCount={grid.flat().filter(cell => cell.uncertain).length}
               worksOut={printedWorkOut}
               onTogglePrinted={() => togglePrinted(selectedCell.row, selectedCell.col)}
               onAdjustCorners={comparing && lastImport ? () => openImport(lastImport) : undefined}
-              onDone={finishReview}
-            />
-          ) : (
-            <Controls
-              onHint={handleHint}
-              onSolve={solveSudoku}
-              onImport={file => openImport({ file, corners: null })}
-              loading={loading}
             />
           )}
+          <NumberPad
+            grid={grid}
+            onInput={handlePadInput}
+            disabled={!selectedCell || isLocked(selectedCell.row, selectedCell.col)}
+            main={mainAction()}
+            onUndo={undo}
+            canUndo={canUndo}
+            noting={noting}
+            onNotes={playing ? () => setNotesOn(!notesOn) : undefined}
+          />
         </div>
       </div>
     </div>

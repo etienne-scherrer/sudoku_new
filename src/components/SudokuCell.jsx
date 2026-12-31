@@ -1,6 +1,8 @@
 import React from 'react';
 
-function SudokuCell({ value, isPrinted, isLocked, isUncertain, isConflict, isPeer, isSameValue, isSelected, isHintArea, isHintCell, isHintTarget, onChange, onKeyDown, onFocus, row, col }) {
+const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+function SudokuCell({ value, notes,isPrinted, isLocked, isUncertain, isConflict, isPeer, isSameValue, isSelected, isHintArea, isHintCell, isHintTarget, onChange, onKeyDown, onFocus, row, col }) {
   const cls = ['sudoku-input'];
   if (isPrinted) cls.push('printed');
   if (isUncertain) cls.push('uncertain');
@@ -25,9 +27,15 @@ function SudokuCell({ value, isPrinted, isLocked, isUncertain, isConflict, isPee
         readOnly={isLocked}
         maxLength="1"
         aria-label={`Row ${row + 1} Column ${col + 1}${isUncertain ? ', uncertain' : ''}`}
+        aria-description={notes.length ? `Notes ${[...notes].sort().join(' ')}` : undefined}
         data-row={row}
         data-col={col}
       />
+      {notes.length > 0 && (
+        <span className="notes" aria-hidden="true">
+          {DIGITS.map(digit => <span key={digit}>{notes.includes(digit) && digit}</span>)}
+        </span>
+      )}
     </td>
   );
 }

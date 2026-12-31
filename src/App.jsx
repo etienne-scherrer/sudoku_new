@@ -1,5 +1,7 @@
 import React from 'react';
 import SudokuGrid from './SudokuGrid';
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource/kalam/latin-400.css';
 import './main.css';
 
 function App() {
