@@ -30,19 +30,25 @@ docker run --rm -v /tmp:/data python:3.12-slim sh -c "
 docker run --rm -v "$PWD:/repo" -v /tmp:/data:ro -w /repo python:3.12-slim sh -c "
   pip install -r api/requirements.txt &&
   pip install -r training/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu &&
-  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/scans/data/test /data/sudoku_dataset/datasets/v2_test.desc &&
-  python training/train.py /data/sudoku_dataset /data/mnist /data/typefaces /data/scans/data/train /data/sudoku_dataset/datasets/v2_train.desc &&
-  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/scans/data/test /data/sudoku_dataset/datasets/v2_test.desc"
+  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/scans/data/val training/newspaper-val.txt &&
+  python training/train.py /data/sudoku_dataset /data/mnist /data/typefaces /data/scans/data/train training/newspaper-train.txt &&
+  python training/evaluate.py /data/sudoku_dataset /data/typefaces-held-out /data/scans/data/val training/newspaper-val.txt"
 
 make test-api
 ```
 
-`evaluate.py` runs before and after the training, so that the two models can be compared. It uses photos and typefaces that are not trained on.
+`evaluate.py` runs before and after the training, so that the two models can be compared. It uses photos and typefaces that are not trained on, and imports the photos exactly as the app does.
+
+Chance matters: the same recipe with another `--seed` misread between 21 and 32 cells in the filled in validation photos. Compare recipes by the mean of several seeds.
+
+Choose everything on the validation set. For the final measurement, use `/data/scans/data/test` and `training/newspaper-test.txt`, and only once.
+
+The current `digits.onnx` was trained on the dataset's own split, before the lists in this folder existed. It was trained on 22 of the 40 photos in `newspaper-test.txt` and all of those in `newspaper-val.txt`, so its newspaper results say little. Three models trained with the new lists did not beat it on the screenshots, and the one tried in the app failed `make test-api`, so it stays for now.
 
 ## Data
 
-- [Sudoku Dataset](https://github.com/wichtounet/sudoku_dataset) by Baptiste Wicht and Jean Hennebert, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Only its 160 training photos are used, so the 40 test photos and the ones in `mixed_natural` and `mixed_incomplete` stay available for measuring.
-- [Sudoku Image Recognition](https://huggingface.co/datasets/Lexski/sudoku-image-recognition), 1400 labeled screenshots and photos, most of them with pencil notes. A cell with only notes counts as empty. The labels do not tell print from handwriting, so these images only teach the digits. Tune on the `val` split and keep `test` for the final measurement. The dataset is marked CC0, but the images seem to come from many people, so do not copy any into this repository.
+- [Sudoku Dataset](https://github.com/wichtounet/sudoku_dataset) by Baptiste Wicht and Jean Hennebert, [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Its own split shows some puzzles in both halves, so `newspaper-train.txt`, `newspaper-val.txt` and `newspaper-test.txt` divide the photos by puzzle.
+- [Sudoku Image Recognition](https://huggingface.co/datasets/Lexski/sudoku-image-recognition), 1400 labeled screenshots and photos, most of them with pencil notes. A cell with only notes counts as empty. The labels do not tell print from handwriting, so these images only teach the digits. `scans-excluded.txt` lists training images that show a puzzle from `val` or `test`. The dataset is marked CC0, but the images seem to come from many people, so do not copy any into this repository.
 - [MNIST](https://ossci-datasets.s3.amazonaws.com/mnist/) by Yann LeCun, Corinna Cortes and Christopher Burges.
 - The typefaces in `typefaces.txt`, from [Google Fonts](https://github.com/google/fonts). Those in `typefaces-held-out.txt` are only for measuring, and their close relatives (such as Fira Code for Fira Sans) are in neither list.
 - A 1 with a long upstroke and a 7 with a bar are drawn by the script, because MNIST has few of them.
