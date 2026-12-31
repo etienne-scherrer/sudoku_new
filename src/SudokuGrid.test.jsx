@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import SudokuGrid from './SudokuGrid';
 
 // Row 1 is 1, 2 and seven blanks; the other rows are blank.
@@ -18,6 +18,7 @@ const solution = () =>
 
 const cell = (row, col) => screen.getByLabelText(`Row ${row} Column ${col}`);
 const moreButton = () => screen.getByRole('button', { name: 'Menu' });
+const inDialog = name => within(screen.getByRole('dialog')).getByRole('button', { name });
 
 function chooseFromMenu(name) {
   fireEvent.click(moreButton());
@@ -61,10 +62,30 @@ test('conflicts are still detected after solve and clear', async () => {
   await screen.findByText('Puzzle complete!');
   fireEvent.click(screen.getByText('Close'));
   chooseFromMenu('Clear');
+  fireEvent.click(inDialog('Clear'));
 
   fireEvent.change(cell(1, 9), { target: { value: '1' } });
   expect(cell(1, 1).className).toContain('conflict');
   expect(cell(1, 9).className).toContain('conflict');
+});
+
+test.each(['Clear', 'Generate'])('%s keeps the digits until it is confirmed', async name => {
+  const puzzleRequests = () => fetch.mock.calls.filter(([url]) => url.endsWith('/puzzle')).length;
+  fireEvent.change(cell(5, 5), { target: { value: '7' } });
+  const before = puzzleRequests();
+
+  chooseFromMenu(name);
+  fireEvent.click(inDialog('Cancel'));
+  chooseFromMenu(name);
+  fireEvent.keyDown(inDialog('Cancel'), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(cell(5, 5).value).toBe('7');
+  expect(puzzleRequests()).toBe(before);
+
+  chooseFromMenu(name);
+  fireEvent.click(inDialog(name));
+  await waitFor(() => expect(cell(5, 5).value).toBe(''));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('the menu closes after a choice, on Escape and on a press elsewhere', () => {
@@ -75,6 +96,7 @@ test('the menu closes after a choice, on Escape and on a press elsewhere', () =>
   expect(isOpen()).toBe(true);
   fireEvent.click(screen.getByText('Clear'));
   expect(isOpen()).toBe(false);
+  fireEvent.click(inDialog('Cancel'));
 
   fireEvent.click(moreButton());
   fireEvent.keyDown(screen.getByText('Clear'), { key: 'Escape' });

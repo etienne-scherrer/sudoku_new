@@ -11,6 +11,18 @@ import { hintView } from './hintView';
 import { hasOneSolution } from './solutions';
 import Modal from './components/Modal';
 import ImportModal from './components/ImportModal';
+import ConfirmModal from './components/ConfirmModal';
+
+const GENERATE = {
+  title: 'Replace this puzzle?',
+  text: 'You lose this puzzle and every digit you filled in.',
+  action: 'Generate',
+};
+const CLEAR = {
+  title: 'Clear your digits?',
+  text: 'You lose every digit you filled in. The printed ones stay.',
+  action: 'Clear',
+};
 
 const DEFAULT_CORNERS = [[0.15, 0.15], [0.85, 0.15], [0.85, 0.85], [0.15, 0.85]];
 
@@ -73,6 +85,7 @@ function SudokuGrid() {
   const [pendingImport, setPendingImport] = useState(null);
   const [lastImport, setLastImport] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
+  const [confirming, setConfirming] = useState(null);
   const { peers, sameValue } = useMemo(
     () => computeHighlights(grid, selectedCell),
     [grid, selectedCell]
@@ -136,14 +149,23 @@ function SudokuGrid() {
       <Modal isOpen={isModalOpen} onClose={dismissModal}>
         {modalContent()}
       </Modal>
+      {confirming && (
+        <ConfirmModal
+          title={confirming.title}
+          text={confirming.text}
+          action={confirming.action}
+          onConfirm={() => { setConfirming(null); confirming.run(); }}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
       <header className="game-header">
         <h1>Sudoku Solver</h1>
         {!view && !reviewing && (
           <MoreMenu disabled={loading}>
-            <button className="more-item" onClick={fetchGrid}>
+            <button className="more-item" onClick={() => setConfirming({ ...GENERATE, run: fetchGrid })}>
               Generate
             </button>
-            <button className="more-item" onClick={clearGrid}>
+            <button className="more-item" onClick={() => setConfirming({ ...CLEAR, run: clearGrid })}>
               Clear
             </button>
           </MoreMenu>
