@@ -11,8 +11,9 @@
 .modal {
   background: white;
   border-radius: 10px;
+  box-sizing: border-box;
   padding: 24px;
-  width: 340px;
+  width: 388px;
   max-width: calc(100vw - 32px);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }
@@ -61,7 +62,7 @@
 
 /* Precise placing needs a large photo */
 .modal--wide {
-  width: 560px;
+  width: 608px;
 }
 
 .corner-picker {
@@ -141,4 +142,5 @@
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+  margin-top: 20px;
 }
