@@ -43,7 +43,9 @@ Chance matters: the same recipe with another `--seed` misread between 21 and 32 
 
 Choose everything on the validation set. For the final measurement, use `/data/scans/data/test` and `training/newspaper-test.txt`, and only once.
 
-The current `digits.onnx` was trained on the dataset's own split, before the lists in this folder existed. It was trained on 22 of the 40 photos in `newspaper-test.txt` and all of those in `newspaper-val.txt`, so its newspaper results say little. Three models trained with the new lists did not beat it on the screenshots, and the one tried in the app failed `make test-api`, so it stays for now.
+The current `digits.onnx` was trained with `--seed 2` on the lists in this folder, plus 12 photos of filled in puzzles that are not public, each used four times. The commands above therefore do not reproduce it exactly. On six more photos by the same people it misread 6 of 257 handwritten digits, its predecessor 30.
+
+The predecessor was trained on all photos in `newspaper-val.txt`, so do not compare the two on those.
 
 ## Data
 
