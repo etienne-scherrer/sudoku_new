@@ -234,7 +234,7 @@ def main() -> None:
     parser.add_argument("mnist", type=Path, help="folder with the two MNIST training files")
     parser.add_argument("typefaces", type=Path, help="folder with the fonts in typefaces.txt")
     parser.add_argument("scans", type=Path, help="folder with the train split of Sudoku Image Recognition")
-    parser.add_argument("names", type=Path, help="file with one training image name per line")
+    parser.add_argument("names", type=Path, help="newspaper-train.txt")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--output", type=Path, default=ROOT / "api/sudoku/digits.onnx")
     args = parser.parse_args()
@@ -243,9 +243,10 @@ def main() -> None:
     mnist = load_mnist(args.mnist)
     typeset = draw_digits(load_fonts(args.typefaces, size=96))
     cells, digits, handwritten = load_grids(
-        args.dataset, [Path(name).stem for name in args.names.read_text().split()],
+        args.dataset, args.names.read_text().split(),
     )
-    scans = load_scans(args.scans)[:2]
+    excluded = (ROOT / "training/scans-excluded.txt").read_text().split()
+    scans = load_scans(args.scans, excluded)[:2]
     print(f"{len(cells)} training grids, {len(scans[0])} scans", flush=True)
 
     draft = fit(cells, digits, handwritten, mnist, typeset, scans, 3)
