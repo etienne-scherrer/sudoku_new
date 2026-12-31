@@ -106,11 +106,11 @@ h1 {
 .notes {
   position: absolute;
   /* Kalam sits low in its line, and the outline of a selected cell takes 3px */
-  inset: 3px 4px 6px;
+  inset: 4px 4px 8px;
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   place-items: center;
-  font: 400 calc(var(--board-size) * 0.033) / 1 var(--written);
+  font: 400 calc(var(--board-size) * 0.03) / 1 var(--written);
   color: var(--pen);
   pointer-events: none;
 }
