@@ -16,6 +16,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.2",
+    "@fontsource/kalam": "^6.0.0",
     "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
