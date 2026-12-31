@@ -247,10 +247,13 @@ def main() -> None:
     parser.add_argument("scans", type=Path, help="folder with the train split of Sudoku Image Recognition")
     parser.add_argument("names", type=Path, help="newspaper-train.txt")
     parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output", type=Path, default=ROOT / "api/sudoku/digits.onnx")
     args = parser.parse_args()
 
-    torch.manual_seed(0)
+    global rng
+    rng = np.random.default_rng(args.seed)
+    torch.manual_seed(args.seed)
     mnist = load_mnist(args.mnist)
     typeset = draw_digits(load_fonts(args.typefaces, size=96))
     cells, digits, handwritten, photos = load_grids(args.dataset, args.names.read_text().split())
