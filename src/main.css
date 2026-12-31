@@ -162,7 +162,7 @@ h1 {
   outline-offset: -3px;
 }
 
-.sudoku-input.uncertain:not(.selected, .conflict) {
+.sudoku-input.uncertain:not(.selected) {
   background: #fde68a;
 }
 

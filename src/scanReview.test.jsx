@@ -124,11 +124,11 @@ test('the photo of an earlier scan is not shown for a new puzzle', async () => {
   expect(localStorage.getItem('sudokuPhoto')).toBeNull();
 });
 
-test('the review says how many cells are uncertain until they are settled', async () => {
+test('the review says how many cells to check until they are settled', async () => {
   await scan();
-  expect(screen.getByText(/1 uncertain cell\b/)).toBeTruthy();
+  expect(screen.getByText(/1 cell marked in yellow/)).toBeTruthy();
 
   fireEvent.focus(cell(1, 2));
   fireEvent.click(button('1'));
-  expect(screen.queryByText(/uncertain cell/)).toBeNull();
+  expect(screen.queryByText(/marked in yellow/)).toBeNull();
 });

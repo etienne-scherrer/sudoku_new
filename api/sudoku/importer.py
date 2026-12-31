@@ -6,11 +6,10 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 
+from .doubts import find_doubtful
 from .grid import cut_out, find_grids, straighten
 from .printed import recover_printed
 from .reader import Reading, read_cells
-
-UNCERTAIN_BELOW = 0.8
 
 # A sudoku needs at least 17 given digits to have a single solution, so fewer
 # means the photo shows something else or the grid was cut out wrongly.
@@ -55,11 +54,12 @@ class Importer:
         readings = found.readings
 
         recovered = recover_printed(readings)
+        doubtful = find_doubtful(readings, recovered)
         cells = [
             {
                 "value": reading.value,
                 "readOnly": reading.value != 0 and (not reading.handwritten or cell in recovered),
-                "uncertain": reading.confidence < UNCERTAIN_BELOW or cell in recovered,
+                "uncertain": cell in doubtful,
             }
             for cell, reading in enumerate(readings)
         ]

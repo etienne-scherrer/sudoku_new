@@ -6,9 +6,8 @@ function ReviewControls({ selected, uncertainCount, onTogglePrinted, onDone }) {
   return (
     <div>
       <p className="side-text">
-        Check the digits against your puzzle.
-        {uncertainCount === 1 && ' 1 uncertain cell is marked in yellow.'}
-        {uncertainCount > 1 && ` ${uncertainCount} uncertain cells are marked in yellow.`}
+        Check the digits against your puzzle
+        {uncertainCount > 0 && `, above all the ${uncertainCount} ${uncertainCount === 1 ? 'cell' : 'cells'} marked in yellow`}.
       </p>
       <div className="button-container">
         <button
