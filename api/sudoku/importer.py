@@ -110,7 +110,7 @@ class Importer:
             scores = {}
             for quarter_turns in rotations:
                 readings = read_cells(np.rot90(grid, quarter_turns).copy())
-                if sum(reading.value != 0 for reading in readings) < MIN_DIGITS:
+                if _has_too_few_digits(readings):
                     continue
                 confidence = _confidence(readings)
                 score = scores[quarter_turns] = _score(readings)
@@ -126,7 +126,9 @@ class Importer:
             # All candidates come from the same photo, so they share one rotation
             if len(rotations) > 1 and _is_upright(scores):
                 rotations = [max(scores, key=scores.get)]
-        return best and self._align(gray, best)
+        aligned = best and self._align(gray, best)
+        # Digits that vanish with a better cutout were none
+        return None if aligned is None or _has_too_few_digits(aligned.readings) else aligned
 
     def _align(self, gray: np.ndarray, found: _Found) -> _Found:
         """Read the grid once more with its corners on the lines, and keep the better reading."""
@@ -160,6 +162,10 @@ def _checked(corners: list[Point]) -> np.ndarray:
     if len(np.unique(ordered, axis=0)) < 4 or not cv2.isContourConvex(ordered):
         raise SudokuImportError("These corners do not enclose a grid. Drag each one to a corner of the sudoku.")
     return ordered
+
+
+def _has_too_few_digits(readings: list[Reading]) -> bool:
+    return sum(reading.value != 0 for reading in readings) < MIN_DIGITS
 
 
 def _score(readings: list[Reading]) -> float:
