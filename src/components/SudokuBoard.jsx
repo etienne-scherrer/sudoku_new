@@ -20,6 +20,8 @@ function SudokuBoard({ grid, conflicts, peers, sameValue, selectedCell, hint, is
                   isHintArea={hint?.area?.has(`${rowIndex}-${colIndex}`)}
                   isHintCell={hint?.cells?.has(`${rowIndex}-${colIndex}`)}
                   isHintTarget={hint?.target?.has(`${rowIndex}-${colIndex}`)}
+                  isHintClash={hint?.clash?.has(`${rowIndex}-${colIndex}`)}
+                  assumed={hint?.assumed?.get(`${rowIndex}-${colIndex}`)}
                   isPeer={peers.has(`${rowIndex}-${colIndex}`)}
                   isSameValue={sameValue.has(`${rowIndex}-${colIndex}`)}
                   isSelected={selectedCell?.row === rowIndex && selectedCell?.col === colIndex}

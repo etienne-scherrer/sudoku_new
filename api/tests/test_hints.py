@@ -4,7 +4,7 @@ import pytest
 
 from api.sudoku.board import Board
 from api.sudoku.generator import Generator
-from api.sudoku.hints import find_hint, find_step
+from api.sudoku.hints import UNITS, UNITS_OF, find_hint, find_step
 from api.sudoku.solver import Solver
 
 PUZZLE = [
@@ -110,6 +110,84 @@ def test_a_full_correct_grid_needs_no_hint():
     assert find_hint(board) == {"kind": "solved"}
 
 
+def options(grid, cell):
+    """What a player can still write into a cell, worked out apart from the hints."""
+    if grid[cell]:
+        return {grid[cell]}
+    return set(range(1, 10)) - {grid[other] for unit in UNITS_OF[cell] for other in unit.cells}
+
+
+def places(grid, unit, digit):
+    return [cell for cell in unit.cells if digit in options(grid, cell)]
+
+
+def assert_what_if_holds(grid, step):
+    """Replay the assumption: every digit must be forced, and the end impossible."""
+    grid = list(grid)
+    for i, assumed in enumerate(step["assumed"]):
+        row, col = assumed["cell"]
+        cell, digit = row * 9 + col, assumed["value"]
+        assert digit in options(grid, cell)
+        assert (
+            i == 0
+            or options(grid, cell) == {digit}
+            or any(places(grid, unit, digit) == [cell] for unit in UNITS_OF[cell])
+        )
+        grid[cell] = digit
+
+    clash = [row * 9 + col for row, col in step["clash"]]
+    if len(clash) == 1:
+        assert not options(grid, clash[0])
+    else:
+        unit = next(unit for unit in UNITS if list(unit.cells) == clash)
+        assert any(not places(grid, unit, digit) for digit in range(1, 10))
+
+
+def test_a_digit_that_leads_to_a_contradiction_is_ruled_out():
+    grid = values(
+        [
+            "690000073",
+            "084030006",
+            "310000800",
+            "230700065",
+            "040003000",
+            "160005340",
+            "823501090",
+            "971300000",
+            "456879030",
+        ]
+    )
+
+    step = find_step(grid)
+
+    assert_what_if_holds(grid, step)
+    # The cell holds one of two digits, so ruling out the assumed one leaves the answer
+    first = step["assumed"][0]
+    assert first["cell"] == step["cell"]
+    row, col = step["cell"]
+    assert options(grid, row * 9 + col) == {first["value"], step["value"]}
+
+
+def test_every_step_of_a_generated_puzzle_can_be_explained():
+    random.seed(20261231)
+    replayed = 0
+    for _ in range(60):
+        board = Generator().generate()
+        grid = [board.get_value(*divmod(cell, 9)) for cell in range(81)]
+        Solver().solve(board)
+        while 0 in grid:
+            step = find_step(grid)
+            assert step, f"no explanation for {grid}"
+            row, col = step["cell"]
+            assert step["value"] == board.get_value(row, col)
+            # With more reasons, the assumption also builds on what those rule out
+            if "assumed" in step and len(step["reasons"]) == 1:
+                assert_what_if_holds(grid, step)
+                replayed += 1
+            grid[row * 9 + col] = step["value"]
+    assert replayed
+
+
 def test_a_puzzle_beyond_these_techniques_still_offers_a_correct_digit():
     # "Golden Nugget", known to resist every basic technique
     board = printed(
@@ -130,7 +208,8 @@ def test_a_puzzle_beyond_these_techniques_still_offers_a_correct_digit():
 
     hint = find_hint(board)
 
-    assert hint["kind"] == "stuck"
+    assert hint["kind"] == "step"
+    assert "contradiction" in hint["reasons"][0]["text"]
     assert hint["value"] == solution.get_value(*hint["cell"])
 
 

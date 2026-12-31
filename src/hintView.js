@@ -1,5 +1,15 @@
 const keys = (cells = []) => new Set(cells.map(([row, col]) => `${row}-${col}`));
 
+// Up to this many digits, the order in which they follow is easy to see
+const MAX_UNNUMBERED = 5;
+
+const assumedDigits = (assumed = []) => new Map(
+  assumed.map(({ cell: [row, col], value }, i) => [
+    `${row}-${col}`,
+    { value, order: assumed.length > MAX_UNNUMBERED ? i + 1 : undefined },
+  ])
+);
+
 // What a hint shows at its current stage. `next` labels the button that leads one
 // stage further, `fill` and `review` offer the matching action.
 export function hintView({ answer, stage }) {
@@ -20,20 +30,10 @@ export function hintView({ answer, stage }) {
         area: keys(answer.area.cells),
         cells: keys(answer.reasons.flatMap(reason => reason.cells)),
         target: keys([answer.cell]),
+        assumed: assumedDigits(answer.assumed),
+        clash: keys(answer.clash),
         next: stage === 1 ? 'Show the digit' : undefined,
         fill: stage > 1,
-      };
-    case 'stuck':
-      if (stage === 0) {
-        return {
-          lines: ['No simple step leads further, only advanced techniques. Do you want to see one digit?'],
-          next: 'Show a digit',
-        };
-      }
-      return {
-        lines: [`The digit for the outlined cell is ${answer.value}.`],
-        target: keys([answer.cell]),
-        fill: true,
       };
     case 'mistake':
       if (stage === 0) {

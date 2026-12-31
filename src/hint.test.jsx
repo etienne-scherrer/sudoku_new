@@ -111,14 +111,43 @@ test.each([
   expect(button('Done')).toBeTruthy();
 });
 
-test('a puzzle beyond the known steps offers a digit without showing it', async () => {
-  await askForHint({ kind: 'stuck', cell: [4, 4], value: 9 });
-  expect(panel()).not.toContain('9');
-  expect(marked('hint-target')).toEqual([]);
+const whatIf = {
+  ...step,
+  reasons: [{ text: 'Suppose the outlined cell were a 4.', cells: [] }],
+  assumed: [{ cell: [0, 2], value: 4 }, { cell: [3, 2], value: 6 }],
+  clash: [[8, 2]],
+};
+const assumed = () => [...document.querySelectorAll('.assumed-digit')].map(e => e.textContent);
 
-  fireEvent.click(button('Show a digit'));
-  expect(panel()).toContain('9');
-  expect(marked('hint-target')).toEqual([[4, 4]]);
+test('an assumption is shown on the board, but never becomes part of the puzzle', async () => {
+  const saved = localStorage.getItem('sudokuGrid');
+  await askForHint(whatIf);
+  expect(assumed()).toEqual([]);
+
+  fireEvent.click(button('Explain'));
+  expect(assumed()).toEqual(['4', '6']);
+  expect(marked('hint-clash')).toEqual([[8, 2]]);
+  expect(cell(1, 3).value).toBe('');
+  expect(localStorage.getItem('sudokuGrid')).toBe(saved);
+
+  fireEvent.click(button('Show the digit'));
+  fireEvent.click(button('Fill it in'));
+  expect(cell(1, 3).value).toBe('3');
+  expect(cell(4, 3).value).toBe('');
+  expect(assumed()).toEqual([]);
+});
+
+test('only a long assumption is numbered', async () => {
+  const order = () => [...document.querySelectorAll('.assumed-order')].map(e => e.textContent);
+  await askForHint(whatIf);
+  fireEvent.click(button('Explain'));
+  expect(order()).toEqual([]);
+  fireEvent.click(button('Close'));
+
+  const long = [2, 3, 4, 5, 6, 7].map(row => ({ cell: [row, 2], value: row }));
+  await askForHint({ ...whatIf, assumed: long });
+  fireEvent.click(button('Explain'));
+  expect(order()).toEqual(['1', '2', '3', '4', '5', '6']);
 });
 
 test('typing a digit closes a hint that no longer matches the grid', async () => {
