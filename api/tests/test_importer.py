@@ -4,8 +4,8 @@ import cv2
 import numpy as np
 import pytest
 
-from api.sudoku.importer import Importer, SudokuImportError
-from api.sudoku.reader import read_cells
+from api.sudoku.importer import Importer, SudokuImportError, plausibility
+from api.sudoku.reader import Reading, read_cells
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -251,6 +251,15 @@ def test_does_not_switch_to_a_flawless_puzzle_next_to_one_with_a_mistake():
     page[:other.shape[0], main.shape[1]:] = other
 
     assert values(scan_image(page)) == ["005007635", *SCREENSHOT[1:]]
+
+
+def test_a_full_grid_beats_a_clearer_cutout_with_few_digits():
+    solution = [(row * 3 + row // 3 + column) % 9 + 1 for row in range(9) for column in range(9)]
+
+    def reading(digits, confidence):
+        return [Reading(value if cell < digits else 0, 0.0, confidence) for cell, value in enumerate(solution)]
+
+    assert plausibility(reading(digits=50, confidence=0.85)) > plausibility(reading(digits=18, confidence=0.9))
 
 
 def test_tells_where_it_found_the_grid():

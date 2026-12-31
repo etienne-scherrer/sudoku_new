@@ -22,6 +22,8 @@ SURE_CONFIDENCE = 0.95
 UPRIGHT_SCORE = 0.9
 LIKELY_SCORE = 0.8
 CLEAR_LEAD = 0.1
+# Chosen on the training images of training/README.md
+DIGIT_BONUS = 0.3
 
 # The digit model breaks when two threads use it, and a decoded photo can take a lot of memory.
 _ONE_PHOTO_AT_A_TIME = Lock()
@@ -98,11 +100,11 @@ class Importer:
 
     def _read_best_grid(self, gray: np.ndarray) -> _Found | None:
         """Read the candidates in every likely rotation and keep the most plausible reading."""
-        best, best_score = None, -np.inf
+        best, best_plausibility = None, -np.inf
         rotations = range(4)
         for corners in find_grids(gray):
             # A page can show several puzzles, and a mistake in one is no reason to read its neighbor
-            if best_score >= UPRIGHT_SCORE and not _overlap(best.corners, corners):
+            if best and _score(best.readings) >= UPRIGHT_SCORE and not _overlap(best.corners, corners):
                 continue
             grid = straighten(gray, corners)
             scores = {}
@@ -117,8 +119,8 @@ class Importer:
                 found = _Found(readings, corners, quarter_turns)
                 if confidence >= SURE_CONFIDENCE and not _count_repeated(readings):
                     return found
-                if score > best_score:
-                    best, best_score = found, score
+                if plausibility(readings) > best_plausibility:
+                    best, best_plausibility = found, plausibility(readings)
                 if score >= UPRIGHT_SCORE:
                     break
             # All candidates come from the same photo, so they share one rotation
@@ -154,6 +156,12 @@ def _checked(corners: list[Point]) -> np.ndarray:
 def _score(readings: list[Reading]) -> float:
     # A wrongly cut or rotated grid breaks the rules far more often than a person does
     return _confidence(readings) - _count_repeated(readings) / 81
+
+
+def plausibility(readings: list[Reading]) -> float:
+    """Score how likely the readings come from a whole grid and not from another part of the photo."""
+    # Empty cells are easy to be sure of, so confidence alone favors a cutout with few digits
+    return _score(readings) + DIGIT_BONUS * sum(reading.value != 0 for reading in readings) / 81
 
 
 def _confidence(readings: list[Reading]) -> float:
