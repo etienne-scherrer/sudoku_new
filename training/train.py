@@ -58,9 +58,9 @@ def read_labels(path: Path) -> np.ndarray:
     return np.array([r for r in rows if len(r) == 9 and all(v.isdigit() for v in r)], int)
 
 
-def load_grids(dataset: Path, names: list[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def load_grids(dataset: Path, names: list[str]) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[Path]]:
     """Each puzzle exists twice: as printed, and with every empty cell filled in by hand."""
-    cells, digits, handwritten = [], [], []
+    cells, digits, handwritten, photos = [], [], [], []
     for name in names:
         printed = None
         for folder in ("images", "mixed"):
@@ -78,7 +78,8 @@ def load_grids(dataset: Path, names: list[str]) -> tuple[np.ndarray, np.ndarray,
             cells.append(cut_cells(straighten(gray, grids[0])))
             digits.append(values.ravel())
             handwritten.append(((values > 0) & (printed == 0)).ravel().astype(int))
-    return np.array(cells), np.array(digits), np.array(handwritten)
+            photos.append(photo)
+    return np.array(cells), np.array(digits), np.array(handwritten), photos
 
 
 def load_mnist(folder: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -219,13 +220,22 @@ def fit(cells, digits, handwritten, mnist, typeset, scans, epochs: int) -> Digit
     return net.eval()
 
 
-def readable(net: DigitNet, cells: np.ndarray, digits: np.ndarray, share: float) -> np.ndarray:
-    """Find the grids that match their labels; a few are sideways or badly straightened."""
+def match(net: DigitNet, cells: np.ndarray, digits: np.ndarray) -> float:
+    """Return the share of cells in which the model agrees with the labels."""
     with torch.no_grad():
-        return np.array([
-            (net(torch.from_numpy(standardize(c))[:, None])[:, :10].argmax(1).numpy() == d).mean() > share
-            for c, d in zip(cells, digits)
-        ])
+        scores = net(torch.from_numpy(standardize(cells))[:, None])
+    return float((scores[:, :10].argmax(1).numpy() == digits).mean())
+
+
+def cut_like_labels(net: DigitNet, photo: Path, digits: np.ndarray) -> np.ndarray:
+    """Cut and turn a photo in every possible way, and return the cells that fit its labels best."""
+    gray = cv2.imread(str(photo), cv2.IMREAD_GRAYSCALE)
+    versions = [
+        cut_cells(np.rot90(straighten(gray, corners), quarter_turns).copy())
+        for corners in find_grids(gray)
+        for quarter_turns in range(4)
+    ]
+    return max(versions, key=lambda cells: match(net, cells, digits))
 
 
 def main() -> None:
@@ -242,20 +252,19 @@ def main() -> None:
     torch.manual_seed(0)
     mnist = load_mnist(args.mnist)
     typeset = draw_digits(load_fonts(args.typefaces, size=96))
-    cells, digits, handwritten = load_grids(
-        args.dataset, args.names.read_text().split(),
-    )
+    cells, digits, handwritten, photos = load_grids(args.dataset, args.names.read_text().split())
     excluded = (ROOT / "training/scans-excluded.txt").read_text().split()
     scans = load_scans(args.scans, excluded)[:2]
     print(f"{len(cells)} training grids, {len(scans[0])} scans", flush=True)
 
     draft = fit(cells, digits, handwritten, mnist, typeset, scans, 3)
-    keep = readable(draft, cells, digits, 0.8)
-    # Lower, because notes are hard to read for a model that has only just started to learn
-    keep_scans = readable(draft, *scans, 0.6)
-    print(f"{(~keep).sum()} unreadable grids and {(~keep_scans).sum()} scans dropped", flush=True)
+    # Some photos lie sideways, and in some the best scored outline is not the grid
+    wrong = [i for i in range(len(cells)) if match(draft, cells[i], digits[i]) < 0.8]
+    for i in wrong:
+        cells[i] = cut_like_labels(draft, photos[i], digits[i])
+    keep = np.array([match(draft, c, d) >= 0.8 for c, d in zip(cells, digits)])
+    print(f"{len(wrong)} grids cut again, {(~keep).sum()} dropped", flush=True)
 
-    scans = scans[0][keep_scans], scans[1][keep_scans]
     net = fit(cells[keep], digits[keep], handwritten[keep], mnist, typeset, scans, args.epochs)
     torch.onnx.export(
         net, torch.zeros(1, 1, CELL_SIZE, CELL_SIZE), str(args.output),
