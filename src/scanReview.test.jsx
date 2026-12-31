@@ -139,6 +139,7 @@ test('the photo is shown during the review only', async () => {
 test('the photo of an earlier scan is not shown for a new puzzle', async () => {
   await scan();
   fireEvent.click(button('Done'));
+  fireEvent.click(button('Menu'));
   fireEvent.click(button('Generate'));
   await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
 

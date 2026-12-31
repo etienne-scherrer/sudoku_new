@@ -15,13 +15,21 @@ body {
   min-height: 100dvh;
 }
 
+/* As wide as the game below it. The height is fixed, because the menu comes and goes. */
+.game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  margin-bottom: 12px;
+}
+
 h1 {
   font-size: 1.8rem;
   font-weight: 700;
   color: #1e293b;
-  margin: 0 0 1.5rem;
+  margin: 0;
   letter-spacing: -0.02em;
-  text-align: center;
 }
 
 /* ── Layout ── */
@@ -253,6 +261,18 @@ h1 {
   grid-column: 1 / -1;
 }
 
+/* Two classes, to win over the phone layout of the other button rows */
+.button-container.main-actions {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 8px;
+}
+
+.main-actions .btn {
+  min-height: 44px;
+  padding: 0 8px;
+}
+
 .btn {
   padding: 10px 24px;
   font-size: 15px;
@@ -270,17 +290,6 @@ h1 {
   cursor: not-allowed;
 }
 
-.btn-clear {
-  background: white;
-  color: #ef4444;
-  border: 1.5px solid #ef4444;
-}
-
-.btn-clear:not(:disabled):hover {
-  background: #ef4444;
-  color: white;
-}
-
 .btn-generate {
   background: white;
   color: #475569;
@@ -291,14 +300,15 @@ h1 {
   background: #f1f5f9;
 }
 
-.btn-import {
-  background: white;
-  color: #475569;
-  border: 1.5px solid #94a3b8;
+/* No outline, because outlined buttons are the digits right above */
+.btn-quiet {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: none;
 }
 
-.btn-import:not(:disabled):hover {
-  background: #f1f5f9;
+.btn-quiet:not(:disabled):hover {
+  background: #bfdbfe;
 }
 
 .btn-solve {
@@ -310,6 +320,56 @@ h1 {
 .btn-solve:not(:disabled):hover {
   background: #1d4ed8;
   border-color: #1d4ed8;
+}
+
+/* ── Menu ── */
+.more-menu {
+  position: relative;
+}
+
+/* Two classes, to win over the button height on phones */
+.more-menu .more-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.more-button[aria-expanded="true"] {
+  background: #bfdbfe;
+}
+
+.more-items {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 10;
+  min-width: 160px;
+  padding: 4px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+}
+
+.more-item {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-family: inherit;
+  font-weight: 500;
+  text-align: left;
+  color: #1e293b;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.more-item:hover {
+  background: #f1f5f9;
 }
 
 /* Wide enough for the photo and the board side by side */
@@ -337,7 +397,10 @@ h1 {
 
   h1 {
     font-size: 1.25rem;
-    margin-bottom: 0.75rem;
+  }
+
+  .game-header {
+    margin-bottom: 4px;
   }
 
   .game {
@@ -368,7 +431,16 @@ h1 {
 
   h1 {
     font-size: 1rem;
-    margin-bottom: 0.5rem;
+  }
+
+  .game-header {
+    height: 20px;
+    margin-bottom: 4px;
+  }
+
+  /* Hangs into the free space above the number pad */
+  .more-menu {
+    align-self: flex-start;
   }
 
   .game {

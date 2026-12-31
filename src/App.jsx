@@ -5,7 +5,6 @@ import './main.css';
 function App() {
   return (
       <div className="App">
-        <h1>Sudoku Solver</h1>
         <SudokuGrid />
       </div>
   );

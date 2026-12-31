@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 
-function Controls({ onHint, onClear, onGenerate, onSolve, onImport, loading }) {
+function Controls({ onHint, onSolve, onImport, loading }) {
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
@@ -12,7 +12,7 @@ function Controls({ onHint, onClear, onGenerate, onSolve, onImport, loading }) {
   };
 
   return (
-    <div className="button-container">
+    <div className="button-container main-actions">
       {/* With images alone, Chrome on Android 14 and later leaves out the camera. The second type does not exist. */}
       <input
         type="file"
@@ -21,19 +21,13 @@ function Controls({ onHint, onClear, onGenerate, onSolve, onImport, loading }) {
         onChange={handleFileChange}
         style={{ display: 'none' }}
       />
-      <button className="btn btn-solve btn-hint" onClick={onHint} disabled={loading}>
+      <button className="btn btn-solve" onClick={onHint} disabled={loading}>
         Hint
       </button>
-      <button className="btn btn-clear"onClick={onClear} disabled={loading}>
-        Clear
-      </button>
-      <button className="btn btn-generate" onClick={onGenerate} disabled={loading}>
-        Generate
-      </button>
-      <button className="btn btn-import" onClick={() => fileInputRef.current.click()} disabled={loading}>
+      <button className="btn btn-quiet" onClick={() => fileInputRef.current.click()} disabled={loading}>
         Import
       </button>
-      <button className="btn btn-generate" onClick={onSolve}disabled={loading}>
+      <button className="btn btn-quiet" onClick={onSolve} disabled={loading}>
         Solve
       </button>
     </div>

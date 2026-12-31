@@ -6,6 +6,7 @@ import Controls from './components/Controls';
 import ReviewControls from './components/ReviewControls';
 import ScanPhoto from './components/ScanPhoto';
 import HintPanel from './components/HintPanel';
+import MoreMenu from './components/MoreMenu';
 import { hintView } from './hintView';
 import { hasOneSolution } from './solutions';
 import Modal from './components/Modal';
@@ -135,6 +136,19 @@ function SudokuGrid() {
       <Modal isOpen={isModalOpen} onClose={dismissModal}>
         {modalContent()}
       </Modal>
+      <header className="game-header">
+        <h1>Sudoku Solver</h1>
+        {!view && !reviewing && (
+          <MoreMenu disabled={loading}>
+            <button className="more-item" onClick={fetchGrid}>
+              Generate
+            </button>
+            <button className="more-item" onClick={clearGrid}>
+              Clear
+            </button>
+          </MoreMenu>
+        )}
+      </header>
       <div
         className={`game${comparing ? ' comparing' : ''}`}
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSelectedCell(null); }}
@@ -178,8 +192,6 @@ function SudokuGrid() {
           ) : (
             <Controls
               onHint={handleHint}
-              onClear={clearGrid}
-              onGenerate={fetchGrid}
               onSolve={solveSudoku}
               onImport={file => openImport({ file, corners: null })}
               loading={loading}

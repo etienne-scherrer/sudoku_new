@@ -17,6 +17,12 @@ const solution = () =>
   );
 
 const cell = (row, col) => screen.getByLabelText(`Row ${row} Column ${col}`);
+const moreButton = () => screen.getByRole('button', { name: 'Menu' });
+
+function chooseFromMenu(name) {
+  fireEvent.click(moreButton());
+  fireEvent.click(screen.getByRole('button', { name }));
+}
 
 beforeEach(async () => {
   localStorage.clear();
@@ -54,9 +60,28 @@ test('conflicts are still detected after solve and clear', async () => {
   fireEvent.click(screen.getByText('Solve'));
   await screen.findByText('Puzzle complete!');
   fireEvent.click(screen.getByText('Close'));
-  fireEvent.click(screen.getByText('Clear'));
+  chooseFromMenu('Clear');
 
   fireEvent.change(cell(1, 9), { target: { value: '1' } });
   expect(cell(1, 1).className).toContain('conflict');
   expect(cell(1, 9).className).toContain('conflict');
+});
+
+test('the menu closes after a choice, on Escape and on a press elsewhere', () => {
+  const isOpen = () => screen.queryByText('Generate') !== null;
+  expect(isOpen()).toBe(false);
+
+  fireEvent.click(moreButton());
+  expect(isOpen()).toBe(true);
+  fireEvent.click(screen.getByText('Clear'));
+  expect(isOpen()).toBe(false);
+
+  fireEvent.click(moreButton());
+  fireEvent.keyDown(screen.getByText('Clear'), { key: 'Escape' });
+  expect(isOpen()).toBe(false);
+  expect(document.activeElement).toBe(moreButton());
+
+  fireEvent.click(moreButton());
+  fireEvent.pointerDown(cell(5, 5));
+  expect(isOpen()).toBe(false);
 });
