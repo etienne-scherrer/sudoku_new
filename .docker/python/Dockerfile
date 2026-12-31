@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # A tiny file can decode to gigabytes. This still allows a 48 megapixel phone photo.
 ENV OPENCV_IO_MAX_IMAGE_PIXELS=60000000
