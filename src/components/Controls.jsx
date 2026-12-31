@@ -13,9 +13,10 @@ function Controls({ onHint, onClear, onGenerate, onSolve, onImport, loading }) {
 
   return (
     <div className="button-container">
+      {/* With images alone, Chrome on Android 14 and later leaves out the camera. The second type does not exist. */}
       <input
         type="file"
-        accept="image/*"
+        accept="image/*,android/allowCamera"
         ref={fileInputRef}
         onChange={handleFileChange}
         style={{ display: 'none' }}
