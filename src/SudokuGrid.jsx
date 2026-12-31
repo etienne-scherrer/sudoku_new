@@ -7,6 +7,7 @@ import ReviewControls from './components/ReviewControls';
 import ScanPhoto from './components/ScanPhoto';
 import HintPanel from './components/HintPanel';
 import { hintView } from './hintView';
+import { hasOneSolution } from './solutions';
 import Modal from './components/Modal';
 import ImportModal from './components/ImportModal';
 
@@ -92,6 +93,10 @@ function SudokuGrid() {
 
   const view = hint && hintView(hint);
   const comparing = reviewing && Boolean(photo);
+  const printedWorkOut = useMemo(
+    () => !reviewing || hasOneSolution(grid.flat().map(cell => (cell.readOnly ? Number(cell.value) : 0))),
+    [grid, reviewing]
+  );
 
   const openImport = (next) => {
     clearImportError();
@@ -165,6 +170,7 @@ function SudokuGrid() {
             <ReviewControls
               selected={selectedCell && grid[selectedCell.row][selectedCell.col]}
               uncertainCount={grid.flat().filter(cell => cell.uncertain).length}
+              worksOut={printedWorkOut}
               onTogglePrinted={() => togglePrinted(selectedCell.row, selectedCell.col)}
               onAdjustCorners={comparing && lastImport ? () => openImport(lastImport) : undefined}
               onDone={finishReview}

@@ -192,3 +192,36 @@ test('the corners cannot be moved after a reload, which loses the photo', async 
 
   expect(screen.queryByRole('button', { name: 'Adjust corners' })).toBeNull();
 });
+
+const PUZZLE = [
+  '530070000', '600195000', '098000060', '800060003', '400803001', '700020006', '060000280', '000419005', '000080079',
+];
+const printed = () => PUZZLE.map(row => [...row].map(digit => (
+  { value: Number(digit), readOnly: digit !== '0', uncertain: false }
+)));
+const warning = () => screen.queryByText(/exactly one solution/);
+
+test('the review does not warn about a puzzle that works out', async () => {
+  scanResult = printed();
+  await scan();
+
+  expect(warning()).toBeNull();
+});
+
+test('the review warns about a misread puzzle until it is corrected', async () => {
+  scanResult = printed();
+  scanResult[0][0].value = 8; // a 5 that was misread, and there is an 8 below it
+  await scan();
+  expect(warning()).toBeTruthy();
+
+  fireEvent.focus(cell(1, 1));
+  fireEvent.click(button('5'));
+  expect(warning()).toBeNull();
+});
+
+test('the review warns when printed digits were taken for handwriting', async () => {
+  scanResult = printed().map(row => row.map(digit => ({ ...digit, readOnly: false })));
+  await scan();
+
+  expect(warning()).toBeTruthy();
+});

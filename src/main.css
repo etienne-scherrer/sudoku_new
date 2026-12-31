@@ -232,6 +232,14 @@ h1 {
   text-align: center;
 }
 
+/* The same yellow as the cells to check */
+.side-warning {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fde68a;
+  color: #1e293b;
+}
+
 /* ── Buttons ── */
 .button-container {
   display: flex;

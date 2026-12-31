@@ -1,10 +1,16 @@
 import React from 'react';
 
-function ReviewControls({ selected, uncertainCount, onTogglePrinted, onAdjustCorners, onDone }) {
+function ReviewControls({ selected, uncertainCount, worksOut, onTogglePrinted, onAdjustCorners, onDone }) {
   const canToggle = Boolean(selected?.value);
 
   return (
     <div>
+      {!worksOut && (
+        <p className="side-text side-warning" role="status">
+          The printed digits do not lead to exactly one solution. Some are misread, or mixed up with handwritten ones.
+          {onAdjustCorners && ' If the photo does not show exactly the grid, adjust the corners.'}
+        </p>
+      )}
       <p className="side-text">
         Check the digits against your puzzle
         {uncertainCount > 0 && `, above all the ${uncertainCount} ${uncertainCount === 1 ? 'cell' : 'cells'} marked in yellow`}.
