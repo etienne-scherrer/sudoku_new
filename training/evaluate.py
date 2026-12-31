@@ -1,7 +1,8 @@
-"""Measure a digit model on photos and typefaces it was not trained on. See README.md."""
+"""Measure a digit model, and the import built on it, on images it was not trained on. See README.md."""
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -12,9 +13,10 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from api.sudoku import reader  # noqa: E402
 from api.sudoku.grid import find_grids, straighten  # noqa: E402
-from api.sudoku.reader import cut_cells, standardize  # noqa: E402
-from training.scans import load_scans  # noqa: E402
+from api.sudoku.importer import GridNotFoundError, Importer  # noqa: E402
+from training.scans import load_scans, read_digits  # noqa: E402
 from training.typefaces import load_fonts  # noqa: E402
 
 PUZZLE = np.array([int(digit) for digit in (
@@ -27,28 +29,42 @@ def read_labels(path: Path) -> np.ndarray:
     return np.array([r for r in rows if len(r) == 9 and all(v.isdigit() for v in r)], int).ravel()
 
 
-def cut_photo(gray: np.ndarray) -> list[np.ndarray]:
-    """Cut out the cells once for each way that the photo may be turned."""
-    return [
-        cut_cells(np.rot90(straighten(gray, corners), quarter_turns).copy())
-        for corners in find_grids(gray, limit=1)
-        for quarter_turns in range(4)
-    ]
-
-
-def photos(dataset: Path, names: list[str], folder: str):
+def newspapers(dataset: Path, names: list[str], folder: str):
     for name in names:
         photo = dataset / folder / f"{name}.jpg"
-        printed = read_labels((dataset / "images" / f"{name}.dat"))
-        values = read_labels(photo.with_suffix(".dat"))
-        rotations = cut_photo(cv2.imread(str(photo), cv2.IMREAD_GRAYSCALE))
-        yield rotations, values, (values > 0) & (printed == 0)
+        if photo.exists() and photo.with_suffix(".dat").exists():
+            yield photo.read_bytes(), read_labels(photo.with_suffix(".dat"))
 
 
-def screenshots(folder: Path):
-    for size in (22, 28, 34):
-        for font in load_fonts(folder, size):
-            yield cut_photo(draw_puzzle(font)), PUZZLE, np.zeros(81, bool)
+def scans(folder: Path):
+    for line in (folder / "metadata.jsonl").read_text().splitlines():
+        entry = json.loads(line)
+        photo = folder / entry["file_name"].replace("\\", "/")
+        yield photo.read_bytes(), read_digits(entry)[0]
+
+
+def report_import(title: str, photos) -> None:
+    """Import photos exactly as the app does, and compare the result with the labels."""
+    total = perfect = not_found = misread = hidden = needless = 0
+    for photo, values in photos:
+        total += 1
+        try:
+            grid = Importer().import_image(photo).grid
+        except GridNotFoundError:
+            not_found += 1
+            continue
+        cells = [cell for row in grid for cell in row]
+        wrong = np.array([cell["value"] for cell in cells]) != values
+        marked = np.array([cell["uncertain"] for cell in cells])
+        perfect += not wrong.any()
+        misread += wrong.sum()
+        hidden += (wrong & ~marked).sum()
+        needless += (marked & ~wrong).sum()
+    print(
+        f"{title}: {perfect}/{total} without a mistake, {not_found} without a grid, "
+        f"{misread}/{81 * (total - not_found)} cells misread, {hidden} of them not marked for review, "
+        f"{needless} marked needlessly", flush=True,
+    )
 
 
 def draw_puzzle(font) -> np.ndarray:
@@ -67,70 +83,52 @@ def draw_puzzle(font) -> np.ndarray:
     return np.array(image)
 
 
-def _scores(net: cv2.dnn.Net, cells: np.ndarray) -> np.ndarray:
-    net.setInput(standardize(cells)[:, None])
-    return net.forward().copy()
+def report_typefaces(folder: Path) -> None:
+    misread, taken_for_pen = [], []
+    for size in (22, 28, 34):
+        for font in load_fonts(folder, size):
+            image = draw_puzzle(font)
+            readings = reader.read_cells(straighten(image, find_grids(image, limit=1)[0]))
+            misread += [reading.value != digit for reading, digit in zip(readings, PUZZLE)]
+            taken_for_pen += [reading.handwriting > 0.5 for reading, digit in zip(readings, PUZZLE) if digit]
+    print(f"typefaces: cells misread {_share(misread)}, printed taken for pen {_share(taken_for_pen)}", flush=True)
 
 
-def _confidence(scores: np.ndarray) -> float:
-    exponentials = np.exp(scores[:, :10] - scores[:, :10].max(1, keepdims=True))
-    return float((exponentials.max(1) / exponentials.sum(1)).mean())
-
-
-def report(title: str, net: cv2.dnn.Net, puzzles) -> None:
-    grids = not_found = 0
-    wrong_values, printed_as_pen, pen_as_printed = [], [], []
-    for rotations, values, handwritten in puzzles:
-        if not rotations:
-            not_found += 1
-            continue
-        grids += 1
-        # Like the app, which turns a photo by the model's confidence and never sees the labels
-        scores = max((_scores(net, cells) for cells in rotations), key=_confidence)
-        right = scores[:, :10].argmax(1) == values
-        pen = scores[:, 11] > scores[:, 10]
-        wrong_values += list(~right)
-        printed_as_pen += list(pen[(values > 0) & ~handwritten])
-        pen_as_printed += list(~pen[handwritten])
-    print(
-        f"{title}: {grids} grids, {not_found} not found, misread {_share(wrong_values)}, "
-        f"printed taken for pen {_share(printed_as_pen)}, pen taken for printed {_share(pen_as_printed)}"
-    )
-
-
-def report_scans(net: cv2.dnn.Net, folder: Path) -> None:
+def report_notes(folder: Path) -> None:
+    """Read cells that are cut out by their labels, so that only the model is measured."""
     cells, digits, notes = load_scans(folder)
-    net.setInput(standardize(cells.reshape(-1, *cells.shape[2:]))[:, None])
-    wrong = net.forward()[:, :10].argmax(1).reshape(digits.shape) != digits
-    empty = (digits == 0) & ~notes
-    perfect = ~wrong.any(1)
+    net = cv2.dnn.readNetFromONNX(str(reader._MODEL))
+    values = []
+    for grid in cells:
+        net.setInput(reader.standardize(grid)[:, None])
+        values.append(net.forward()[:, :10].argmax(1))
+    wrong = np.array(values) != digits
     print(
-        f"scans: {perfect.sum()}/{len(cells)} grids without a mistake, "
-        f"digits misread {_share(list(wrong[digits > 0]))}, "
-        f"notes taken for a digit {_share(list(wrong[notes]))}, "
-        f"empty cells taken for a digit {_share(list(wrong[empty]))}"
+        f"cells: digits misread {_share(wrong[digits > 0])}, notes taken for a digit {_share(wrong[notes])}, "
+        f"empty cells taken for a digit {_share(wrong[(digits == 0) & ~notes])}", flush=True,
     )
 
 
-def _share(errors: list) -> str:
-    return f"{sum(errors)}/{len(errors)} ({np.mean(errors):.2%})" if errors else "none"
+def _share(errors) -> str:
+    return f"{sum(errors)}/{len(errors)} ({np.mean(errors):.2%})"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, help="checkout of wichtounet/sudoku_dataset")
     parser.add_argument("typefaces", type=Path, help="folder with the fonts in typefaces-held-out.txt")
-    parser.add_argument("scans", type=Path, help="folder with the test split of Sudoku Image Recognition")
-    parser.add_argument("names",type=Path, help="file with one test image name per line")
-    parser.add_argument("--model", type=Path, default=ROOT / "api/sudoku/digits.onnx")
+    parser.add_argument("scans", type=Path, help="folder with the val or test split of Sudoku Image Recognition")
+    parser.add_argument("names", type=Path, help="newspaper-val.txt or newspaper-test.txt")
+    parser.add_argument("--model", type=Path, default=reader._MODEL)
     args = parser.parse_args()
 
-    net = cv2.dnn.readNetFromONNX(str(args.model))
-    names = [Path(name).stem for name in args.names.read_text().split()]
-    report("printed photos", net, photos(args.dataset, names, "images"))
-    report("filled in photos", net, photos(args.dataset, names, "mixed"))
-    report("screenshots", net, screenshots(args.typefaces))
-    report_scans(net, args.scans)
+    reader._MODEL = args.model
+    names = args.names.read_text().split()
+    report_import("empty newspaper puzzles", newspapers(args.dataset, names, "images"))
+    report_import("filled in newspaper puzzles", newspapers(args.dataset, names, "mixed"))
+    report_import("screenshots and photos", scans(args.scans))
+    report_notes(args.scans)
+    report_typefaces(args.typefaces)
 
 
 if __name__ == "__main__":
