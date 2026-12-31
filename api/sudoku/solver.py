@@ -2,26 +2,23 @@ from __future__ import annotations
 
 from .board import Board
 
+_UNITS = (
+    [[row * 9 + col for col in range(9)] for row in range(9)]
+    + [[row * 9 + col for row in range(9)] for col in range(9)]
+    + [[(box // 3 * 3 + i // 3) * 9 + box % 3 * 3 + i % 3 for i in range(9)] for box in range(9)]
+)
+_PEERS = [{peer for unit in _UNITS if cell in unit for peer in unit} - {cell} for cell in range(81)]
+_ALL_DIGITS = frozenset(range(1, 10))
+
 
 class Solver:
     def solve(self, board: Board) -> bool:
-        if not self.validate(board):
+        solutions = self._find_solutions(board, limit=1)
+        if not solutions:
             return False
-
-        rows = [0] * 9
-        cols = [0] * 9
-        boxes = [0] * 9
-
-        for r in range(9):
-            for c in range(9):
-                v = board.get_value(r, c)
-                if v != 0:
-                    bit = 1 << v
-                    rows[r] |= bit
-                    cols[c] |= bit
-                    boxes[(r // 3) * 3 + (c // 3)] |= bit
-
-        return self._backtrack(board, rows, cols, boxes)
+        for cell, value in enumerate(solutions[0]):
+            board.set_value(*divmod(cell, 9), value)
+        return True
 
     def validate(self, board: Board) -> bool:
         for row in range(9):
@@ -38,108 +35,54 @@ class Solver:
 
     def count_solutions(self, board: Board, limit: int = 2) -> int:
         """Count solutions up to `limit`. Returns as soon as limit is reached."""
+        return len(self._find_solutions(board, limit))
+
+    def _find_solutions(self, board: Board, limit: int) -> list[list[int]]:
         if not self.validate(board):
-            return 0
-        rows = [0] * 9
-        cols = [0] * 9
-        boxes = [0] * 9
-        for r in range(9):
-            for c in range(9):
-                v = board.get_value(r, c)
-                if v != 0:
-                    bit = 1 << v
-                    rows[r] |= bit
-                    cols[c] |= bit
-                    boxes[(r // 3) * 3 + (c // 3)] |= bit
-        return self._count_backtrack(board, rows, cols, boxes, limit)
+            return []
+        values = [board.get_value(*divmod(cell, 9)) for cell in range(81)]
+        options = {
+            cell: _ALL_DIGITS - {values[peer] for peer in _PEERS[cell]}
+            for cell in range(81) if not values[cell]
+        }
+        solutions: list[list[int]] = []
+        _search(values, options, limit, solutions)
+        return solutions
 
-    def _count_backtrack(self, board: Board, rows: list[int], cols: list[int], boxes: list[int], limit: int) -> int:
-        min_count = 10
-        best_row = -1
-        best_col = -1
-        for r in range(9):
-            for c in range(9):
-                if board.get_value(r, c) != 0:
-                    continue
-                used = rows[r] | cols[c] | boxes[(r // 3) * 3 + (c // 3)]
-                count = sum(1 for n in range(1, 10) if not (used & (1 << n)))
-                if count == 0:
-                    return 0
-                if count < min_count:
-                    min_count = count
-                    best_row, best_col = r, c
 
-        if best_row == -1:
-            return 1
+def _search(values: list[int], options: dict[int, frozenset[int]], limit: int, solutions: list[list[int]]) -> None:
+    if not options:
+        solutions.append(values)
+        return
+    for cell, digit in _fewest_moves(options):
+        filled = values.copy()
+        filled[cell] = digit
+        remaining = {
+            other: digits - {digit} if other in _PEERS[cell] else digits
+            for other, digits in options.items() if other != cell
+        }
+        _search(filled, remaining, limit, solutions)
+        if len(solutions) == limit:
+            return
 
-        box = (best_row // 3) * 3 + (best_col // 3)
-        used = rows[best_row] | cols[best_col] | boxes[box]
-        total = 0
-        for n in range(1, 10):
-            if used & (1 << n):
-                continue
-            bit = 1 << n
-            board.set_value(best_row, best_col, n)
-            rows[best_row] |= bit
-            cols[best_col] |= bit
-            boxes[box] |= bit
-            total += self._count_backtrack(board, rows, cols, boxes, limit - total)
-            board.set_value(best_row, best_col, 0)
-            rows[best_row] &= ~bit
-            cols[best_col] &= ~bit
-            boxes[box] &= ~bit
-            if total >= limit:
-                break
-        return total
 
-    def _backtrack(self, board: Board, rows: list[int], cols: list[int], boxes: list[int]) -> bool:
-        min_count = 10
-        best_row = -1
-        best_col = -1
+def _fewest_moves(options: dict[int, frozenset[int]]) -> list[tuple[int, int]]:
+    """Return the moves for the cell with the fewest digits, or for the digit with the fewest places.
 
-        found_one = False
-        for r in range(9):
-            for c in range(9):
-                if board.get_value(r, c) != 0:
-                    continue
-                used = rows[r] | cols[c] | boxes[(r // 3) * 3 + (c // 3)]
-                count = 0
-                for n in range(1, 10):
-                    if not (used & (1 << n)):
-                        count += 1
-                if count == 0:
-                    return False
-                if count < min_count:
-                    min_count = count
-                    best_row = r
-                    best_col = c
-                    if count == 1:
-                        found_one = True
-                        break
-            if found_one:
-                break
-
-        if best_row == -1:
-            return True
-
-        box = (best_row // 3) * 3 + (best_col // 3)
-        used = rows[best_row] | cols[best_col] | boxes[box]
-
-        for n in range(1, 10):
-            if used & (1 << n):
-                continue
-            bit = 1 << n
-            board.set_value(best_row, best_col, n)
-            rows[best_row] |= bit
-            cols[best_col] |= bit
-            boxes[box] |= bit
-
-            if self._backtrack(board, rows, cols, boxes):
-                return True
-
-            board.set_value(best_row, best_col, 0)
-            rows[best_row] &= ~bit
-            cols[best_col] &= ~bit
-            boxes[box] &= ~bit
-
-        return False
+    Looking at the places too shows dead ends early, which hard puzzles are full of.
+    """
+    cell = min(options, key=lambda candidate: len(options[candidate]))
+    best = [(cell, digit) for digit in options[cell]]
+    if len(best) <= 1:
+        return best
+    for unit in _UNITS:
+        places: dict[int, list[int]] = {}
+        for cell in unit:
+            for digit in options.get(cell, ()):
+                places.setdefault(digit, []).append(cell)
+        if len(places) < sum(cell in options for cell in unit):
+            return []
+        for digit, cells in places.items():
+            if len(cells) < len(best):
+                best = [(cell, digit) for cell in cells]
+    return best
