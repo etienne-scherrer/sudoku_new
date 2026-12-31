@@ -26,16 +26,23 @@ const PHOTO = 'data:image/jpeg;base64,cGhvdG8=';
 const photo = () => screen.queryByRole('img', { name: 'Your photo' });
 const isUncertain =element => /uncertain/.test(element.getAttribute('aria-label'));
 
+const CORNERS = [[0.1, 0.2], [0.8, 0.2], [0.8, 0.9], [0.1, 0.9]];
+
 let scanResult;
+let scanAnswer; // replaces the whole answer of the server
 
 beforeEach(() => {
   localStorage.clear();
   URL.createObjectURL = () => 'blob:photo';
   URL.revokeObjectURL = () => {};
   scanResult = scanned();
+  scanAnswer = undefined;
   vi.stubGlobal('fetch', vi.fn(async url => ({
     ok: true,
-    json: async () => (url.endsWith('/import') ? { grid: scanResult, photo: PHOTO } : empty()),
+    json: async () => {
+      if (!url.endsWith('/import')) return empty();
+      return scanAnswer ?? { grid: scanResult, photo: PHOTO, corners: CORNERS };
+    },
   })));
 });
 
@@ -44,14 +51,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function scan() {
+async function choosePhoto() {
   const { container } = render(<SudokuGrid />);
   await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
   const photo = new File(['photo'], 'photo.png', { type: 'image/png' });
   fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [photo] } });
-  const dialog = await screen.findByText('Import from image');
-  fireEvent.click([...dialog.parentElement.querySelectorAll('button')].at(-1));
+  await screen.findByText('Import from image');
+}
+
+function confirmImport() {
+  const dialog = screen.getByText('Import from image').parentElement;
+  fireEvent.click([...dialog.querySelectorAll('button')].at(-1));
+}
+
+async function scan() {
+  await choosePhoto();
+  confirmImport();
   await screen.findByRole('button', { name: 'Done' });
+}
+
+function sentCorners() {
+  const [, request] = fetch.mock.calls.filter(([url]) => url.endsWith('/import')).at(-1);
+  return JSON.parse(request.body.get('corners'));
 }
 
 test('a scanned digit can be corrected, which settles its doubt', async () => {
@@ -131,4 +152,43 @@ test('the review says how many cells to check until they are settled', async () 
   fireEvent.focus(cell(1, 2));
   fireEvent.click(button('1'));
   expect(screen.queryByText(/marked in yellow/)).toBeNull();
+});
+
+test('a photo without a grid can be read after placing the corners', async () => {
+  scanAnswer = { error: 'No sudoku grid found in this image.', needsCorners: true };
+  await choosePhoto();
+  expect(screen.queryByRole('button', { name: 'Top left corner' })).toBeNull();
+  confirmImport();
+
+  const corner = await screen.findByRole('button', { name: 'Top left corner' });
+  const before = parseFloat(corner.style.left);
+  fireEvent.keyDown(corner, { key: 'ArrowRight' });
+  expect(parseFloat(corner.style.left)).toBeGreaterThan(before);
+
+  scanAnswer = undefined;
+  fireEvent.click(button('Try again'));
+  await screen.findByRole('button', { name: 'Done' });
+  expect(sentCorners()).toHaveLength(4);
+  expect(sentCorners()[0][0] * 100).toBeCloseTo(parseFloat(corner.style.left));
+});
+
+test('the review offers to move the corners that the scan used', async () => {
+  await scan();
+  expect(sentCorners()).toBeNull();
+
+  fireEvent.click(button('Adjust corners'));
+  fireEvent.keyDown(button('Bottom right corner'), { key: 'ArrowDown' });
+  fireEvent.click(button('Import'));
+
+  await waitFor(() => expect(sentCorners()).not.toBeNull());
+  expect(sentCorners().slice(0, 2)).toEqual(CORNERS.slice(0, 2));
+  expect(sentCorners()[2][1]).toBeGreaterThan(CORNERS[2][1]);
+});
+
+test('the corners cannot be moved after a reload, which loses the photo', async () => {
+  await scan();
+  cleanup();
+  render(<SudokuGrid />);
+
+  expect(screen.queryByRole('button', { name: 'Adjust corners' })).toBeNull();
 });

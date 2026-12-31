@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from .doubts import find_doubtful
-from .grid import cut_out, find_grids, straighten
+from .grid import cut_out, find_grids, order_corners, straighten
 from .printed import recover_printed
 from .reader import Reading, read_cells
 
@@ -31,9 +31,17 @@ class SudokuImportError(RuntimeError):
     """Raised for expected, user-facing import failures (bad image, no grid found)."""
 
 
+class GridNotFoundError(SudokuImportError):
+    """Raised when a person has to show where the grid is."""
+
+
+Point = tuple[float, float]  # shares of the width and the height of the photo
+
+
 class Scan(NamedTuple):
     grid: list[list[dict]]  # readOnly marks a printed digit, uncertain a doubtful reading
     photo: bytes  # a JPEG of the grid, cut out and turned so that it matches the cells
+    corners: list[Point]  # where the grid is in the uploaded photo, clockwise from the top left
 
 
 class _Found(NamedTuple):
@@ -43,13 +51,17 @@ class _Found(NamedTuple):
 
 
 class Importer:
-    def import_image(self, image_bytes: bytes) -> Scan:
+    def import_image(self, image_bytes: bytes, corners: list[Point] | None = None) -> Scan:
+        """Read the grid between the given corners, or find it if there are none."""
         with _ONE_PHOTO_AT_A_TIME:
-            found = self._read_best_grid(self._decode(image_bytes, cv2.IMREAD_GRAYSCALE))
+            gray = self._decode(image_bytes, cv2.IMREAD_GRAYSCALE)
+            size = np.array(gray.shape[::-1])
+            if corners is None:
+                found = self._read_best_grid(gray)
+            else:
+                found = self._read_between(gray, _checked(corners) * size)
             if found is None:
-                raise SudokuImportError(
-                    "No sudoku grid detected in this image. Try a clearer photo or screenshot."
-                )
+                raise GridNotFoundError("No sudoku grid found in this image.")
             photo = self._photo_of(found, image_bytes)
         readings = found.readings
 
@@ -63,7 +75,8 @@ class Importer:
             }
             for cell, reading in enumerate(readings)
         ]
-        return Scan([cells[start: start + 9] for start in range(0, 81, 9)], photo)
+        grid = [cells[start: start + 9] for start in range(0, 81, 9)]
+        return Scan(grid, photo, (found.corners / size).tolist())
 
     def _photo_of(self, found: _Found, image_bytes: bytes) -> bytes:
         # In color, because that is often what tells a pen from print
@@ -97,14 +110,12 @@ class Importer:
                 readings = read_cells(np.rot90(grid, quarter_turns).copy())
                 if sum(reading.value != 0 for reading in readings) < MIN_DIGITS:
                     continue
-                confidence = float(np.mean([reading.confidence for reading in readings]))
-                repeated = _count_repeated(readings)
-                # A wrongly cut or rotated grid breaks the rules far more often than a person does
-                score = scores[quarter_turns] = confidence - repeated / 81
+                confidence = _confidence(readings)
+                score = scores[quarter_turns] = _score(readings)
                 if confidence <= MIN_MEAN_CONFIDENCE:
                     continue
                 found = _Found(readings, corners, quarter_turns)
-                if confidence >= SURE_CONFIDENCE and not repeated:
+                if confidence >= SURE_CONFIDENCE and not _count_repeated(readings):
                     return found
                 if score > best_score:
                     best, best_score = found, score
@@ -115,6 +126,15 @@ class Importer:
                 rotations = [max(scores, key=scores.get)]
         return best
 
+    def _read_between(self, gray: np.ndarray, corners: np.ndarray) -> _Found | None:
+        """Read one grid in all four rotations, however unlikely it looks: a person chose it."""
+        grid = straighten(gray, corners)
+        candidates = [
+            _Found(read_cells(np.rot90(grid, turns).copy()), corners, turns) for turns in range(4)
+        ]
+        candidates = [found for found in candidates if any(reading.value for reading in found.readings)]
+        return max(candidates, key=lambda found: _score(found.readings), default=None)
+
 
 def _overlap(first: np.ndarray, second: np.ndarray) -> bool:
     """Tell whether the center of one grid lies inside the other."""
@@ -122,6 +142,22 @@ def _overlap(first: np.ndarray, second: np.ndarray) -> bool:
         cv2.pointPolygonTest(outline.astype(np.float32), tuple(map(float, inner.mean(axis=0))), False) >= 0
         for outline, inner in ((first, second), (second, first))
     )
+
+
+def _checked(corners: list[Point]) -> np.ndarray:
+    ordered = order_corners(np.array(corners, np.float32))
+    if len(np.unique(ordered, axis=0)) < 4 or not cv2.isContourConvex(ordered):
+        raise SudokuImportError("These corners do not enclose a grid. Drag each one to a corner of the sudoku.")
+    return ordered
+
+
+def _score(readings: list[Reading]) -> float:
+    # A wrongly cut or rotated grid breaks the rules far more often than a person does
+    return _confidence(readings) - _count_repeated(readings) / 81
+
+
+def _confidence(readings: list[Reading]) -> float:
+    return float(np.mean([reading.confidence for reading in readings]))
 
 
 def _is_upright(scores: dict[int, float]) -> bool:

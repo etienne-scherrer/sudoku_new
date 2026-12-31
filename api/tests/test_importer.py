@@ -157,8 +157,8 @@ def draw_text(image, text, position, scale, width):
     cv2.putText(image, text, position, cv2.FONT_HERSHEY_SIMPLEX, scale, 40, width, cv2.LINE_AA)
 
 
-def import_image(image):
-    return Importer().import_image(cv2.imencode(".png", image)[1].tobytes())
+def import_image(image, corners=None):
+    return Importer().import_image(cv2.imencode(".png", image)[1].tobytes(), corners)
 
 
 def scan_image(image):
@@ -225,6 +225,23 @@ def test_stops_turning_a_puzzle_with_a_mistake_once_it_is_upright(monkeypatch):
     assert len(readings) <= 9
 
 
+def test_reads_the_grid_between_the_given_corners():
+    other = screenshot(notes=())
+    draw_text(other, "4", (60 + 18, 60 + 43), 1.2, 2)
+    height, width = other.shape
+    page = np.hstack([screenshot(notes=()), other])
+    left, right = (width + 60) / (2 * width), (2 * width - 60) / (2 * width)
+    top, bottom = 60 / height, (height - 60) / height
+    corners = [(right, bottom), (left, top), (right, top), (left, bottom)]  # in any order
+
+    scan = import_image(page, corners)
+
+    assert values(scan.grid) == ["405007630", *SCREENSHOT[1:]]
+    np.testing.assert_allclose(
+        scan.corners, [(left, top), (right, top), (right, bottom), (left, bottom)], atol=0.001,
+    )
+
+
 def test_does_not_switch_to_a_flawless_puzzle_next_to_one_with_a_mistake():
     main = screenshot(notes=())
     draw_text(main, "5", (60 + 8 * CELL + 18, 60 + 43), 1.2, 2)  # the first row has a 5 already
@@ -234,6 +251,24 @@ def test_does_not_switch_to_a_flawless_puzzle_next_to_one_with_a_mistake():
     page[:other.shape[0], main.shape[1]:] = other
 
     assert values(scan_image(page)) == ["005007635", *SCREENSHOT[1:]]
+
+
+def test_tells_where_it_found_the_grid():
+    image = screenshot(margin=100)
+    near, far = 100 / len(image), 1 - 100 / len(image)
+
+    corners = import_image(image).corners
+
+    np.testing.assert_allclose(corners, [(near, near), (far, near), (far, far), (near, far)], atol=0.01)
+
+
+@pytest.mark.parametrize("corners", [
+    [(0.1, 0.1), (0.1, 0.1), (0.9, 0.9), (0.1, 0.9)],
+    [(0.1, 0.1), (0.5, 0.5), (0.9, 0.9), (0.1, 0.9)],
+])
+def test_rejects_corners_that_span_no_square(corners):
+    with pytest.raises(SudokuImportError, match="corners"):
+        import_image(screenshot(), corners)
 
 
 def test_reads_a_dim_photo_as_dark_on_light():

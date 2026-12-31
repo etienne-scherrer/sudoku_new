@@ -1,6 +1,6 @@
 import React from 'react';
 
-function ReviewControls({ selected, uncertainCount, onTogglePrinted, onDone }) {
+function ReviewControls({ selected, uncertainCount, onTogglePrinted, onAdjustCorners, onDone }) {
   const canToggle = Boolean(selected?.value);
 
   return (
@@ -20,7 +20,12 @@ function ReviewControls({ selected, uncertainCount, onTogglePrinted, onDone }) {
         >
           {selected?.readOnly ? 'Mark as handwritten' : 'Mark as printed'}
         </button>
-        <button type="button" className="btn btn-solve" onClick={onDone}>
+        {onAdjustCorners && (
+          <button type="button" className="btn btn-generate" onClick={onAdjustCorners}>
+            Adjust corners
+          </button>
+        )}
+        <button type="button" className={`btn btn-solve${onAdjustCorners ? ' btn-hint' : ''}`} onClick={onDone}>
           Done
         </button>
       </div>

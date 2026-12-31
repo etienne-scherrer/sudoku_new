@@ -1,14 +1,14 @@
 import base64
 import os
-from fastapi import FastAPI, File, UploadFile
-from pydantic import BaseModel, Field
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from typing import Annotated, Literal
 from .reporting import start_reporting
 from .sudoku.board import Board
 from .sudoku.solver import Solver
 from .sudoku.generator import Generator
 from .sudoku.hints import find_hint
-from .sudoku.importer import Importer, SudokuImportError
+from .sudoku.importer import GridNotFoundError, Importer, SudokuImportError
 
 # Before the app: the SDK only sees routes that are created after it started.
 start_reporting(dsn=os.environ.get("SENTRY_DSN"), release=os.environ.get("SENTRY_RELEASE"))
@@ -42,6 +42,20 @@ class GridRequest(BaseModel):
         return Board.from_array(self.model_dump()["grid"])
 
 
+Share = Annotated[float, Field(ge=0, le=1)]
+Corners = Annotated[list[tuple[Share, Share]], Field(min_length=4, max_length=4)]
+
+
+# Parsed by hand, because FastAPI hands a Json list in a form over as a list of strings
+def read_corners(corners: str | None = Form(None)) -> list[tuple[float, float]] | None:
+    if corners is None:
+        return None
+    try:
+        return TypeAdapter(Corners).validate_json(corners)
+    except ValidationError as e:
+        raise HTTPException(422, "corners must be four [x, y] pairs between 0 and 1") from e
+
+
 @app.post("/api/puzzle/hint")
 def get_hint(body: GridRequest):
     return find_hint(body.board())
@@ -58,11 +72,11 @@ def solve_puzzle(body: GridRequest):
 
 # Not async: reading a photo takes about a second, which would hold up every other request.
 @app.post("/api/puzzle/import")
-def import_puzzle(image: UploadFile = File(...)):
+def import_puzzle(image: UploadFile = File(...), corners=Depends(read_corners)):
     data = image.file.read()
     try:
-        scan = Importer().import_image(data)
+        scan = Importer().import_image(data, corners)
     except SudokuImportError as e:
-        return {"error": str(e)}
+        return {"error": str(e), "needsCorners": isinstance(e, GridNotFoundError)}
     photo = base64.b64encode(scan.photo).decode()
-    return {"grid": scan.grid, "photo": f"data:image/jpeg;base64,{photo}"}
+    return {"grid": scan.grid, "photo": f"data:image/jpeg;base64,{photo}", "corners": scan.corners}

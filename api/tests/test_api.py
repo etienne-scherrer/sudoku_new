@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -78,6 +79,38 @@ def test_photos_imported_at_the_same_time_are_all_read():
 
     assert [response.status_code for response in responses] == [200] * 6
     assert all(response.json() == expected for response in responses)
+
+
+def test_import_asks_for_the_corners_only_when_it_finds_no_grid():
+    blank = cv2.imencode(".png", np.full((300, 300), 255, np.uint8))[1].tobytes()
+
+    no_grid = client.post("/api/puzzle/import", files={"image": ("photo.png", blank)}).json()
+    no_image = client.post("/api/puzzle/import", files={"image": ("photo.png", b"text")}).json()
+
+    assert no_grid["error"] and no_grid["needsCorners"]
+    assert no_image["error"] and not no_image["needsCorners"]
+
+
+def test_import_reads_the_same_grid_again_from_the_corners_it_returned():
+    photo = (Path(__file__).parent / "fixtures" / "newspaper-tilted.png").read_bytes()
+
+    def scan(**data):
+        return client.post("/api/puzzle/import", files={"image": ("photo.png", photo)}, data=data).json()
+
+    found = scan()
+    assert all(0 <= share <= 1 for corner in found["corners"] for share in corner)
+    again = scan(corners=json.dumps(found["corners"]))
+
+    assert found["grid"] and again["grid"] == found["grid"]
+
+
+@pytest.mark.parametrize("corners", ["text", "[[0, 0], [1, 1]]", "[[0, 0], [1, 0], [1, 1], [0, 7]]"])
+def test_import_refuses_malformed_corners(corners):
+    photo = (Path(__file__).parent / "fixtures" / "newspaper-tilted.png").read_bytes()
+
+    response = client.post("/api/puzzle/import", files={"image": ("photo.png", photo)}, data={"corners": corners})
+
+    assert response.status_code == 422
 
 
 def test_import_explains_an_empty_upload():

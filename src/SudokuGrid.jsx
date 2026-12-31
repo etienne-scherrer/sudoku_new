@@ -10,6 +10,8 @@ import { hintView } from './hintView';
 import Modal from './components/Modal';
 import ImportModal from './components/ImportModal';
 
+const DEFAULT_CORNERS = [[0.15, 0.15], [0.85, 0.15], [0.85, 0.85], [0.15, 0.85]];
+
 function computeHighlights(grid, selectedCell) {
   if (!selectedCell) return { peers: new Set(), sameValue: new Set() };
   const { row, col } = selectedCell;
@@ -47,6 +49,7 @@ function SudokuGrid() {
     fetchGrid,
     solveSudoku,
     importGrid,
+    clearImportError,
     clearGrid,
     reviewing,
     photo,
@@ -64,7 +67,9 @@ function SudokuGrid() {
     dismissModal,
   } = useSudoku();
 
-  const [pendingImportFile, setPendingImportFile] = useState(null);
+  // Both hold { file, corners }: the import in the dialog, and the one under review
+  const [pendingImport, setPendingImport] = useState(null);
+  const [lastImport, setLastImport] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
   const { peers, sameValue } = useMemo(
     () => computeHighlights(grid, selectedCell),
@@ -88,15 +93,20 @@ function SudokuGrid() {
   const view = hint && hintView(hint);
   const comparing = reviewing && Boolean(photo);
 
-  const handleImport = (file) =>setPendingImportFile(file);
-
-  const handleImportConfirm = async () => {
-    const success = await importGrid(pendingImportFile);
-    if (success) setPendingImportFile(null);
+  const openImport = (next) => {
+    clearImportError();
+    setPendingImport(next);
   };
 
-  const handleImportCancel = () => {
-    setPendingImportFile(null);
+  const handleImportConfirm = async () => {
+    const { file, corners } = pendingImport;
+    const result = await importGrid(file, corners);
+    if (result.corners) {
+      setLastImport({ file, corners: result.corners });
+      setPendingImport(null);
+    } else if (result.needsCorners) {
+      setPendingImport({ file, corners: corners ?? DEFAULT_CORNERS });
+    }
   };
 
   const modalContent = () => {
@@ -109,9 +119,11 @@ function SudokuGrid() {
   return (
     <div>
       <ImportModal
-        file={pendingImportFile}
+        file={pendingImport?.file}
+        corners={pendingImport?.corners}
+        onCornersChange={corners => setPendingImport({ ...pendingImport, corners })}
         onConfirm={handleImportConfirm}
-        onCancel={handleImportCancel}
+        onCancel={() => setPendingImport(null)}
         loading={importing}
         error={importError}
       />
@@ -154,6 +166,7 @@ function SudokuGrid() {
               selected={selectedCell && grid[selectedCell.row][selectedCell.col]}
               uncertainCount={grid.flat().filter(cell => cell.uncertain).length}
               onTogglePrinted={() => togglePrinted(selectedCell.row, selectedCell.col)}
+              onAdjustCorners={comparing && lastImport ? () => openImport(lastImport) : undefined}
               onDone={finishReview}
             />
           ) : (
@@ -162,7 +175,7 @@ function SudokuGrid() {
               onClear={clearGrid}
               onGenerate={fetchGrid}
               onSolve={solveSudoku}
-              onImport={handleImport}
+              onImport={file => openImport({ file, corners: null })}
               loading={loading}
             />
           )}

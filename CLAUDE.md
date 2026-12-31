@@ -39,7 +39,7 @@ compose.override.yml   gitignored — required locally to expose port 8080
 
 ## Gotchas
 
-- **Photo import**: `grid.py` finds the grid, `reader.py` reads the cells with `digits.onnx`, `importer.py` picks the best grid and rotation. `printed.py` corrects printed digits that the model took for handwriting. A change to `cut_cells` or `standardize` in `reader.py` needs a new training run, because the model was trained on their output.
+- **Photo import**: `grid.py` finds the grid, `reader.py` reads the cells with `digits.onnx`, `importer.py` picks the best grid and rotation. `printed.py` corrects printed digits that the model took for handwriting, and `doubts.py` picks the cells that the review highlights. With `corners` in the request, the grid is read from there instead of searched for. A change to `cut_cells` or `standardize` in `reader.py` needs a new training run, because the model was trained on their output.
 - **`readOnly` in a scanned grid** means the digit is printed. After the review the frontend locks those cells. `hints.py` solves the puzzle from the `readOnly` digits alone and checks all others against that solution.
 - **The API is public**, without a login. nginx limits the requests per visitor (`.docker/nginx/default.conf`), and `compose.yml` caps what the backend can take from the shared server.
 - **Error reports** go to one GlitchTip project, tagged `web` (`src/reporting.js`) or `api` (`api/reporting.py`), and carry nothing about the visitor. Only the deploy workflow passes the DSN, so a manual `docker compose up` on the server turns reporting off until the next deploy.

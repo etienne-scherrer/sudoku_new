@@ -59,6 +59,69 @@
   font-weight: 500;
 }
 
+/* Precise placing needs a large photo */
+.modal--wide {
+  width: 560px;
+}
+
+.corner-picker {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.corner-area {
+  position: relative;
+  touch-action: none;
+}
+
+.corner-area img {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: 6px;
+  user-select: none;
+}
+
+.corner-area svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.corner-area polygon {
+  fill: rgba(37, 99, 235, 0.12);
+  stroke: #2563eb;
+  stroke-width: 2px;
+}
+
+/* Hollow, so that the corner below stays visible */
+.corner-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 3px solid #2563eb;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 0 1px white;
+  cursor: grab;
+  touch-action: none;
+}
+
+.corner-handle:active {
+  cursor: grabbing;
+}
+
+.modal-text {
+  font-size: 0.875rem;
+  color: #475569;
+  margin: 0 0 12px;
+}
+
 .modal-filename {
   font-size: 0.85rem;
   color: #64748b;

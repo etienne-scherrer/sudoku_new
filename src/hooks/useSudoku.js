@@ -165,12 +165,16 @@ export default function useSudoku() {
     handleInputChange(String(value), row, col);
   };
 
-  async function importGrid(file) {
+  const clearImportError = () => setImportError('');
+
+  // Without corners the server looks for the grid itself
+  async function importGrid(file, corners) {
     setImporting(true);
     setImportError('');
     try {
       const formData = new FormData();
       formData.append('image', await shrinkPhoto(file), file.name);
+      if (corners) formData.append('corners', JSON.stringify(corners));
       const response = await fetch('/api/puzzle/import', {
         method: 'POST',
         body: formData,
@@ -179,17 +183,17 @@ export default function useSudoku() {
       const data = await response.json();
       if (data.error) {
         setImportError(data.error);
-        return false;
+        return { needsCorners: data.needsCorners };
       }
       setGrid(normalizeGrid(data.grid));
       setPhoto(data.photo);
       setReviewing(true);
       setVictoryDismissed(false);
       setImportError('');
-      return true;
+      return { corners: data.corners };
     } catch {
       setImportError('Failed to import image. Please try again.');
-      return false;
+      return {};
     } finally {
       setImporting(false);
     }
@@ -327,6 +331,7 @@ export default function useSudoku() {
     fetchGrid,
     solveSudoku,
     importGrid,
+    clearImportError,
     clearGrid,
     reviewing,
     photo,

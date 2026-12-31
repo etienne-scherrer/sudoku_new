@@ -111,14 +111,14 @@ def _corners(contour: np.ndarray) -> np.ndarray | None:
         if len(polygon) != 4:
             continue
         _, _, width, height = cv2.boundingRect(polygon)
-        corners = _order_corners(polygon.reshape(4, 2).astype(np.float32))
+        corners = order_corners(polygon.reshape(4, 2).astype(np.float32))
         if 0.55 <= width / height <= 1.6 and len(np.unique(corners, axis=0)) == 4:
             return corners
         return None
     return None
 
 
-def _order_corners(points: np.ndarray) -> np.ndarray:
+def order_corners(points: np.ndarray) -> np.ndarray:
     """Order the corners top-left, top-right, bottom-right, bottom-left."""
     total = points.sum(axis=1)
     difference = np.diff(points, axis=1)[:, 0]
