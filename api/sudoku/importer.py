@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from .doubts import find_doubtful
-from .grid import cut_out, find_grids, order_corners, straighten
+from .grid import align, cut_out, find_grids, order_corners, straighten
 from .printed import recover_printed
 from .reader import Reading, read_cells
 
@@ -126,7 +126,16 @@ class Importer:
             # All candidates come from the same photo, so they share one rotation
             if len(rotations) > 1 and _is_upright(scores):
                 rotations = [max(scores, key=scores.get)]
-        return best
+        return best and self._align(gray, best)
+
+    def _align(self, gray: np.ndarray, found: _Found) -> _Found:
+        """Read the grid once more with its corners on the lines, and keep the better reading."""
+        corners = align(gray, found.corners)
+        if np.abs(corners - found.corners).max() < 0.005 * max(gray.shape):
+            return found
+        readings = read_cells(np.rot90(straighten(gray, corners), found.quarter_turns).copy())
+        aligned = _Found(readings, corners, found.quarter_turns)
+        return max(found, aligned, key=lambda candidate: plausibility(candidate.readings))
 
     def _read_between(self, gray: np.ndarray, corners: np.ndarray) -> _Found | None:
         """Read one grid in all four rotations, however unlikely it looks: a person chose it."""

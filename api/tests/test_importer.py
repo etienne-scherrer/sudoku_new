@@ -221,8 +221,9 @@ def test_stops_turning_a_puzzle_with_a_mistake_once_it_is_upright(monkeypatch):
     grid = scan_image(np.rot90(image, 3).copy())
 
     assert values(grid) == ["005007635", *SCREENSHOT[1:]]
-    # Two turns to find the right one, then one reading for each of the other seven candidates
-    assert len(readings) <= 9
+    # Two turns to find the right one, one reading for each of the other seven candidates,
+    # and one with the corners aligned
+    assert len(readings) <= 10
 
 
 def test_reads_the_grid_between_the_given_corners():
@@ -251,6 +252,15 @@ def test_does_not_switch_to_a_flawless_puzzle_next_to_one_with_a_mistake():
     page[:other.shape[0], main.shape[1]:] = other
 
     assert values(scan_image(page)) == ["005007635", *SCREENSHOT[1:]]
+
+
+def test_reads_a_grid_that_shares_its_frame_with_a_toolbar():
+    grid = screenshot(margin=0)
+    framed = np.vstack([grid, np.full((40, grid.shape[1]), 40, np.uint8)])
+
+    image = cv2.copyMakeBorder(framed, 60, 60, 60, 60, cv2.BORDER_CONSTANT, value=250)
+
+    assert values(scan_image(image)) == SCREENSHOT
 
 
 def test_a_full_grid_beats_a_clearer_cutout_with_few_digits():
