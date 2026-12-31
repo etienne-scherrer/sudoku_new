@@ -144,7 +144,7 @@ test('the photo of an earlier scan is not shown for a new puzzle', async () => {
   fireEvent.click(button('Generate'));
   await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
 
-  expect(localStorage.getItem('sudokuPhoto')).toBeNull();
+  await waitFor(() => expect(localStorage.getItem('sudokuPhoto')).toBeNull());
 });
 
 test('the review says how many cells to check until they are settled', async () => {
