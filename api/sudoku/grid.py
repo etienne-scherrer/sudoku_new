@@ -110,6 +110,9 @@ def _corners(contour: np.ndarray) -> np.ndarray | None:
         polygon = cv2.approxPolyDP(hull, tolerance * perimeter, True)
         if len(polygon) != 4:
             continue
+        # Without its outer lines, a grid looks like a # with eight tips, and any four of them cut off the rest
+        if cv2.contourArea(polygon) < 0.85 * cv2.contourArea(hull):
+            return None
         _, _, width, height = cv2.boundingRect(polygon)
         corners = order_corners(polygon.reshape(4, 2).astype(np.float32))
         if 0.55 <= width / height <= 1.6 and len(np.unique(corners, axis=0)) == 4:
