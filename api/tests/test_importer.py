@@ -225,6 +225,17 @@ def test_stops_turning_a_puzzle_with_a_mistake_once_it_is_upright(monkeypatch):
     assert len(readings) <= 9
 
 
+def test_does_not_switch_to_a_flawless_puzzle_next_to_one_with_a_mistake():
+    main = screenshot(notes=())
+    draw_text(main, "5", (60 + 8 * CELL + 18, 60 + 43), 1.2, 2)  # the first row has a 5 already
+    other = cv2.resize(screenshot(notes=()), None, fx=0.8, fy=0.8, interpolation=cv2.INTER_AREA)
+    page = np.full((main.shape[0], main.shape[1] + other.shape[1]), 250, np.uint8)
+    page[:, :main.shape[1]] = main
+    page[:other.shape[0], main.shape[1]:] = other
+
+    assert values(scan_image(page)) == ["005007635", *SCREENSHOT[1:]]
+
+
 def test_reads_a_dim_photo_as_dark_on_light():
     dim = (screenshot() * 0.3).astype(np.uint8)
 

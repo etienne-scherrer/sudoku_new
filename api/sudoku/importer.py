@@ -88,6 +88,9 @@ class Importer:
         best, best_score = None, -np.inf
         rotations = range(4)
         for corners in find_grids(gray):
+            # A page can show several puzzles, and a mistake in one is no reason to read its neighbor
+            if best_score >= UPRIGHT_SCORE and not _overlap(best.corners, corners):
+                continue
             grid = straighten(gray, corners)
             scores = {}
             for quarter_turns in rotations:
@@ -111,6 +114,14 @@ class Importer:
             if len(rotations) > 1 and _is_upright(scores):
                 rotations = [max(scores, key=scores.get)]
         return best
+
+
+def _overlap(first: np.ndarray, second: np.ndarray) -> bool:
+    """Tell whether the center of one grid lies inside the other."""
+    return any(
+        cv2.pointPolygonTest(outline.astype(np.float32), tuple(map(float, inner.mean(axis=0))), False) >= 0
+        for outline, inner in ((first, second), (second, first))
+    )
 
 
 def _is_upright(scores: dict[int, float]) -> bool:
