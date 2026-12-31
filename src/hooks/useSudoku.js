@@ -39,6 +39,11 @@ const initialGrid = () =>
     Array.from({ length: 9 }, () => ({ value: '', readOnly: false, uncertain: false, notes: [] }))
   );
 
+const shareUnit = (row, col, otherRow, otherCol) =>
+  row === otherRow ||
+  col === otherCol ||
+  (Math.floor(row / 3) === Math.floor(otherRow / 3) && Math.floor(col / 3) === Math.floor(otherCol / 3));
+
 const isEmpty = grid => grid.every(row => row.every(cell => cell.value === ''));
 
 // The API sends numbers (0 = empty) while typed input is a string. Cells always
@@ -275,6 +280,15 @@ export default function useSudoku() {
       // A digit that the player had filled in before stays theirs when they correct it
       ...(entering && { readOnly: value !== '' && (cell.readOnly || cell.value === '') }),
     }));
+    setGrid(g =>
+      g.map((row, r) =>
+        row.map((other, c) =>
+          other.notes.includes(value) && shareUnit(rowIndex, colIndex, r, c)
+            ? { ...other, notes: other.notes.filter(note => note !== value) }
+            : other
+        )
+      )
+    );
   };
 
   const toggleNote = (digit, rowIndex, colIndex) => {

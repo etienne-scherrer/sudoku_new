@@ -130,6 +130,22 @@ test('notes are switched on and off per digit and give way to a digit', () => {
   expect(notes(5, 5)).toBe('');
 });
 
+test('a digit removes itself from the notes in its row, column and box', () => {
+  const [row, column, box, elsewhere] = [[5, 9], [9, 5], [4, 4], [8, 8]];
+  fireEvent.click(button('Notes'));
+  for (const [r, c] of [row, column, box, elsewhere]) {
+    enter(r, c, '7');
+    enter(r, c, '3');
+  }
+  fireEvent.click(button('Notes'));
+
+  enter(5, 5, '7');
+  expect([row, column, box, elsewhere].map(([r, c]) => notes(r, c))).toEqual(['3', '3', '3', '37']);
+
+  fireEvent.click(button('Undo'));
+  expect([row, column, box].map(([r, c]) => notes(r, c))).toEqual(['37', '37', '37']);
+});
+
 test('notes leave digits alone, survive a reload and go with a clear', () => {
   enter(5, 5, '7');
   fireEvent.click(button('Notes'));
