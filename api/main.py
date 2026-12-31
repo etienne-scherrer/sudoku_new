@@ -6,9 +6,9 @@ from typing import Annotated, Literal
 from .reporting import start_reporting
 from .sudoku.board import Board
 from .sudoku.solver import Solver
-from .sudoku.generator import Generator
 from .sudoku.hints import find_hint
 from .sudoku.importer import GridNotFoundError, Importer, SudokuImportError
+from .sudoku.levels import Level, generate
 
 # Before the app: the SDK only sees routes that are created after it started.
 start_reporting(dsn=os.environ.get("SENTRY_DSN"), release=os.environ.get("SENTRY_RELEASE"))
@@ -22,9 +22,8 @@ def health():
 
 
 @app.get("/api/puzzle")
-def get_puzzle():
-    board = Generator().generate()
-    return board.to_array()
+def get_puzzle(level: Level = "easy"):
+    return generate(level).to_array()
 
 
 class Cell(BaseModel):

@@ -14,8 +14,12 @@ import ConfirmModal from './components/ConfirmModal';
 
 const GENERATE = {
   title: 'Replace this puzzle?',
-  text: 'The new one takes the place of this puzzle and of every digit you filled in.',
-  action: 'Generate',
+  text: 'The new one takes the place of this puzzle and of every digit you filled in. How hard should it be?',
+  choices: [
+    { label: 'Easy', value: 'easy' },
+    { label: 'Medium', value: 'medium' },
+    { label: 'Hard', value: 'hard' },
+  ],
 };
 const ENTER = {
   title: 'Start with an empty board?',
@@ -188,7 +192,8 @@ function SudokuGrid() {
           title={confirming.title}
           text={confirming.text}
           action={confirming.action}
-          onConfirm={() => { setConfirming(null); confirming.run(); }}
+          choices={confirming.choices}
+          onConfirm={choice => { setConfirming(null); confirming.run(choice); }}
           onCancel={() => setConfirming(null)}
         />
       )}

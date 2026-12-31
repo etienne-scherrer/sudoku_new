@@ -108,7 +108,7 @@ export default function useSudoku() {
     if (parsed && parsed.length) {
       setGrid(normalizeGrid(parsed));
     } else {
-      fetchGrid();
+      fetchGrid('easy');
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -129,11 +129,11 @@ export default function useSudoku() {
     else localStorage.removeItem('sudokuPhoto');
   }, [photo]);
 
-  async function fetchGrid() {
+  async function fetchGrid(level) {
     setLoading(true);
     setVictoryDismissed(false);
     try {
-      const response = await fetch('/api/puzzle');
+      const response = await fetch(`/api/puzzle?level=${level}`);
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const data = await response.json();
       // There is nothing to go back to before the very first puzzle

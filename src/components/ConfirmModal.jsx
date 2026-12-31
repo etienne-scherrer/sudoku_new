@@ -1,7 +1,8 @@
 import React from 'react';
 import './Modal.css';
 
-function ConfirmModal({ title, text, action, onConfirm, onCancel }) {
+// Confirmed with the one `action`, or by picking one of the `choices`
+function ConfirmModal({ title, text, action, choices, onConfirm, onCancel }) {
   return (
     <div
       className="modal-overlay"
@@ -18,10 +19,17 @@ function ConfirmModal({ title, text, action, onConfirm, onCancel }) {
       >
         <h2 id="confirm-title" className="modal-title">{title}</h2>
         <p id="confirm-text" className="modal-text">{text}</p>
+        {choices && (
+          <div className="modal-choices">
+            {choices.map(({ label, value }) => (
+              <button key={value} onClick={() => onConfirm(value)} className="btn btn-soft">{label}</button>
+            ))}
+          </div>
+        )}
         <div className="modal-actions">
           {/* Focused first, so that a hasty Enter destroys nothing */}
           <button onClick={onCancel} className="btn btn-soft" autoFocus>Cancel</button>
-          <button onClick={onConfirm} className="btn btn-danger">{action}</button>
+          {action && <button onClick={() => onConfirm()} className="btn btn-danger">{action}</button>}
         </div>
       </div>
     </div>

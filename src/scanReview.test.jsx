@@ -141,8 +141,7 @@ test('the photo of an earlier scan is not shown for a new puzzle', async () => {
   fireEvent.click(button('Done'));
   fireEvent.click(button('New puzzle'));
   fireEvent.click(button('Generate a puzzle'));
-  fireEvent.click(button('Generate'));
-  await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+  fireEvent.click(button('Easy'));
 
   await waitFor(() => expect(localStorage.getItem('sudokuPhoto')).toBeNull());
 });

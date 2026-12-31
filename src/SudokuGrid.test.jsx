@@ -100,7 +100,7 @@ test('undo brings back what clearing, solving and generating replaced', async ()
   expect(cell(9, 9).value).toBe('');
 
   choose('New puzzle', 'Generate a puzzle');
-  fireEvent.click(inDialog('Generate'));
+  fireEvent.click(inDialog('Easy'));
   await waitFor(() => expect(cell(5, 5).value).toBe(''));
   fireEvent.click(button('Undo'));
   expect(cell(5, 5).value).toBe('7');
@@ -228,11 +228,28 @@ test('conflicts are still detected after solve and clear', async () => {
   expect(cell(1, 9).className).toContain('conflict');
 });
 
+const requestedLevels = () => fetch.mock.calls
+  .map(([url]) => new URL(url, 'http://localhost'))
+  .filter(url => url.pathname === '/api/puzzle')
+  .map(url => url.searchParams.get('level'));
+
+test('the first puzzle is easy, and later ones have the chosen level', async () => {
+  expect(requestedLevels()).toEqual(['easy']);
+
+  for (const level of ['Hard', 'Medium', 'Easy']) {
+    choose('New puzzle', 'Generate a puzzle');
+    fireEvent.click(inDialog(level));
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+  }
+
+  expect(requestedLevels()).toEqual(['easy', 'hard', 'medium', 'easy']);
+});
+
 test.each([
   ['Menu', 'Clear', 'Clear'],
-  ['New puzzle', 'Generate a puzzle', 'Generate'],
+  ['New puzzle', 'Generate a puzzle', 'Medium'],
 ])('%s: %s keeps the digits until it is confirmed', async (menu, item, action) => {
-  const puzzleRequests = () => fetch.mock.calls.filter(([url]) => url.endsWith('/puzzle')).length;
+  const puzzleRequests = () => requestedLevels().length;
   enter(5, 5, '7');
   const before = puzzleRequests();
 

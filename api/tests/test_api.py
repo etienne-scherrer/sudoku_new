@@ -8,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
+from api.sudoku.board import Board
+from api.sudoku.levels import level_of
 
 client = TestClient(app, raise_server_exceptions=False)
 
@@ -45,6 +47,19 @@ def test_solve_rejects_a_malformed_grid(malformed):
     response = client.post("/api/puzzle/solve", json={"grid": malformed})
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "query, level", [("", "easy"), ("?level=easy", "easy"), ("?level=medium", "medium"), ("?level=hard", "hard")]
+)
+def test_a_puzzle_comes_in_the_requested_level(query, level):
+    puzzle = client.get(f"/api/puzzle{query}").json()
+
+    assert level_of(Board.from_array(puzzle)) == level
+
+
+def test_an_unknown_level_is_rejected():
+    assert client.get("/api/puzzle?level=impossible").status_code == 422
 
 
 def test_hint_for_a_generated_puzzle_points_at_an_empty_cell():

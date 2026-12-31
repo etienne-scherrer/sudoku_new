@@ -134,6 +134,12 @@
   margin: 0 0 12px;
 }
 
+.modal-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .modal-actions {
   display: flex;
   gap: 8px;
